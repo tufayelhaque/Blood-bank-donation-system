@@ -1,17 +1,6 @@
-/**
- * =========================================
- * Blood Request Controller
- * File: controllers/requestController.js
- * Purpose: Handle blood request operations
- * =========================================
- */
-
 const { pool } = require('../config/db');
+const { validationResult } = require('express-validator');
 
-/**
- * Get all blood requests
- * GET /api/requests
- */
 const getAllRequests = async (req, res) => {
   try {
     const { status, urgency } = req.query;
@@ -30,23 +19,22 @@ const getAllRequests = async (req, res) => {
 
     query += ' ORDER BY created_at DESC LIMIT 100';
 
-    const connection = await pool.getConnection();
+    const conn = await pool.getConnection();
     try {
-      const [requests] = await connection.query(query, params);
+      const [requests] = await conn.query(query, params);
       res.json({
         success: true,
         count: requests.length,
         data: requests,
       });
     } finally {
-      connection.release();
+      conn.release();
     }
   } catch (error) {
-    console.error('Get Requests Error:', error);
+    console.error('fetch error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch requests',
-      error: error.message,
+      message: 'failed to fetch requests',
     });
   }
 };
@@ -96,6 +84,16 @@ const getRequestById = async (req, res) => {
  */
 const createRequest = async (req, res) => {
   try {
+    // Check for validation errors
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Validation failed',
+        errors: errors.array(),
+      });
+    }
+
     const requester_id = req.user.id;
     const {
       patient_name,
@@ -109,14 +107,6 @@ const createRequest = async (req, res) => {
       contact_phone,
       note,
     } = req.body;
-
-    // Validate required fields
-    if (!patient_name || !blood_group || !units_needed || !hospital_name || !needed_by_date || !contact_phone) {
-      return res.status(400).json({
-        success: false,
-        message: 'Missing required fields.',
-      });
-    }
 
     const connection = await pool.getConnection();
 
@@ -239,10 +229,50 @@ const getMyRequests = async (req, res) => {
   }
 };
 
+/**
+ * Delete a blood request
+ * DELETE /api/requests/:id (Admin Protected)
+ */
+const deleteRequest = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const connection = await pool.getConnection();
+
+    try {
+      const [result] = await connection.query(
+        'DELETE FROM blood_requests WHERE id = ?',
+        [id]
+      );
+
+      if (result.affectedRows === 0) {
+        return res.status(404).json({
+          success: false,
+          message: 'Request not found.',
+        });
+      }
+
+      res.json({
+        success: true,
+        message: 'Request deleted successfully',
+      });
+    } finally {
+      connection.release();
+    }
+  } catch (error) {
+    console.error('Delete Request Error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to delete request',
+      error: error.message,
+    });
+  }
+};
+
 module.exports = {
   getAllRequests,
   getRequestById,
   createRequest,
   updateRequestStatus,
   getMyRequests,
+  deleteRequest,
 };

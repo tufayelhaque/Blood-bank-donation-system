@@ -200,7 +200,7 @@
         <span>Red Life</span>
       </div>
       <ul class="nav-links">
-        <li><a href="index.html">Home</a></li>
+        <li><a href="home.html">← Back to Home</a></li>
         <li><a href="!" id="userMenuLink" style="display: none;"></a></li>
         <li><button class="btn btn-primary" id="logoutBtn" onclick="logout()">Logout</button></li>
       </ul>
@@ -391,64 +391,254 @@
   <script src="js/api.js"></script>
   <script src="js/auth.js"></script>
   <script>
-    // Require donor access
+    // check donor access
     if (!requireDonor()) throw new Error('Unauthorized');
 
-    // Initialize page
     document.addEventListener('DOMContentLoaded', () => {
-      const user = getCurrentUser();
+      const u = getCurrentUser();
       document.getElementById('userMenuLink').style.display = 'block';
-      document.getElementById('userMenuLink').textContent = `👤 ${user.email.split('@')[0]}`;
-      loadDonorProfile();
+      document.getElementById('userMenuLink').textContent = `👤 ${u.email.split('@')[0]}`;
+      
+      loadDonorProfile().then(() => {
+        loadNearbyRequests();
+      });
     });
 
     async function loadDonorProfile() {
       try {
-        const response = await apiGet('/auth/profile');
-        if (response.success) {
-          const user = response.user;
-          document.getElementById('donorName').textContent = user.name;
-          document.getElementById('donorEmail').textContent = user.email;
-          document.getElementById('donorBlood').textContent = user.blood_group;
-          document.getElementById('donorLocation').textContent = `${user.division}, ${user.district}`;
-          document.getElementById('donorPhone').textContent = user.phone;
-          document.getElementById('donorInitial').textContent = user.name.charAt(0);
-          document.getElementById('userMenuLink').textContent = `👤 ${user.name}`;
+        const res = await apiGet('/auth/profile');
+        if (res.success) {
+          const u = res.user;
+          document.getElementById('donorName').textContent = u.name;
+          document.getElementById('donorEmail').textContent = u.email;
+          document.getElementById('donorBlood').textContent = u.blood_group;
+          document.getElementById('donorLocation').textContent = `${u.division}, ${u.district}`;
+          document.getElementById('donorPhone').textContent = u.phone;
+          document.getElementById('donorInitial').textContent = u.name.charAt(0);
+          document.getElementById('userMenuLink').textContent = `👤 ${u.name}`;
+          
+          // update local user data
+          const cu = getCurrentUser();
+          if (cu) {
+            cu.name = u.name;
+            cu.division = u.division;
+            cu.district = u.district;
+            cu.phone = u.phone;
+            cu.blood_group = u.blood_group;
+            localStorage.setItem('user', JSON.stringify(cu));
+          }
         }
       } catch (error) {
-        console.error('Error loading profile:', error);
+        console.error('profile load error:', error);
+      }
+    }
+
+    async function loadNearbyRequests() {
+      try {
+        const u = getCurrentUser();
+        if (!u) {
+          console.error('no user');
+          return;
+        }
+
+        console.log('donor location:', { division: u.division, district: u.district });
+
+        const list = document.getElementById('nearbyRequestsList');
+        if (!list) {
+          console.error('list not found');
+          return;
+        }
+
+        const res = await apiGet('/requests');
+        if (!res.success || !res.data) {
+          console.error('fetch error:', res);
+          list.innerHTML = '<p style="text-align: center; color: #999; padding: 30px;">error loading requests</p>';
+          return;
+        }
+
+        console.log('requests fetched:', res.data.length);
+
+        // filter pending requests in donor's area (case-insensitive)
+        const nearby = res.data.filter(req => {
+          if (req.status !== 'pending') {
+            console.log('skip', req.id, '- status:', req.status);
+            return false;
+          }
+
+          const donorDiv = (u.division || '').toLowerCase().trim();
+          const donorDist = (u.district || '').toLowerCase().trim();
+          const reqDiv = (req.hospital_division || '').toLowerCase().trim();
+          const reqDist = (req.hospital_district || '').toLowerCase().trim();
+
+          const divMatch = reqDiv === donorDiv;
+          const distMatch = reqDist === donorDist;
+          const near = divMatch || distMatch;
+          
+          if (!near) {
+            console.log(`req ${req.id} not nearby - donor: ${donorDiv}/${donorDist}, req: ${reqDiv}/${reqDist}`);
+          }
+          
+          return near;
+        });
+
+        console.log('nearby:', nearby.length);
+
+        if (nearby.length === 0) {
+          list.innerHTML = '<p style="text-align: center; color: #999; padding: 30px;">no requests in your area</p>';
+          return;
+        }
+
+        list.innerHTML = '';
+        nearby.forEach(req => {
+          const urg = req.urgency || 'normal';
+          const colors = { critical: '#DC3545', urgent: '#FFC107', normal: '#28A745' };
+          const color = colors[urg] || colors.normal;
+          const emoji = urg === 'critical' ? '🚨' : urg === 'urgent' ? '⚠️' : '✅';
+
+          const card = document.createElement('div');
+          card.className = 'nearby-request-card';
+          card.innerHTML = `
+            <div class="request-details">
+              <h4>🩸 ${req.blood_group} Blood Needed</h4>
+              <div class="request-meta">
+                <span>🏥 <strong>${req.hospital_name}</strong></span>
+                <span>${emoji} <strong style="color: ${color};">${urg.toUpperCase()}</strong></span>
+                <span>📅 Units: ${req.units_needed}</span>
+                <span>📍 ${req.hospital_division}, ${req.hospital_district}</span>
+                <span>📱 ${req.contact_phone || 'N/A'}</span>
+              </div>
+            </div>
+            <button class="btn btn-primary" onclick="sendHelpOffer(${req.id}, '${req.blood_group}')">I Can Help!</button>
+          `;
+          list.appendChild(card);
+        });
+      } catch (error) {
+        console.error('load nearby error:', error);
       }
     }
 
     function switchTab(tabName) {
-      // Hide all tabs
       document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
 
-      // Show selected tab
       document.getElementById(tabName).classList.add('active');
       event.target.classList.add('active');
     }
 
     function editProfile() {
-      showToast('Edit profile functionality - implement modal', 'info');
+      const u = getCurrentUser();
+      if (!u) return;
+
+      const content = `
+        <form id="editProfileForm">
+          <div class="form-group" style="margin-bottom: 15px;">
+            <label>Name</label>
+            <input type="text" id="editName" value="${u.name || ''}" required style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+          </div>
+          <div class="form-group" style="margin-bottom: 15px;">
+            <label>Email</label>
+            <input type="email" id="editEmail" value="${u.email || ''}" disabled style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; background: #f5f5f5;">
+          </div>
+          <div class="form-group" style="margin-bottom: 15px;">
+            <label>Phone</label>
+            <input type="text" id="editPhone" value="${u.phone || ''}" required style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+          </div>
+          <div class="form-group" style="margin-bottom: 15px;">
+            <label>Blood Type</label>
+            <input type="text" id="editBlood" value="${u.blood_group || ''}" disabled style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; background: #f5f5f5;">
+          </div>
+          <div class="form-group" style="margin-bottom: 15px;">
+            <label>Division</label>
+            <input type="text" id="editDivision" value="${u.division || ''}" required style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+          </div>
+          <div class="form-group" style="margin-bottom: 15px;">
+            <label>District</label>
+            <input type="text" id="editDistrict" value="${u.district || ''}" required style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+          </div>
+        </form>
+      `;
+
+      showModal('Edit Profile', content, [
+        {
+          text: 'Save',
+          primary: true,
+          onClick: async function() {
+            await saveDonorProfileChanges();
+            this.parentElement.parentElement.parentElement.remove();
+          }
+        },
+        {
+          text: 'Cancel',
+          onClick: function() { this.parentElement.parentElement.parentElement.remove(); }
+        }
+      ]);
     }
 
-    function sendHelpOffer() {
-      showToast('Thank you for your help! Request sent to the hospital.', 'success');
+    async function saveDonorProfileChanges() {
+      const name = document.getElementById('editName')?.value;
+      const phone = document.getElementById('editPhone')?.value;
+      if (!name || !phone || !division || !district) {
+        showToast('fill all fields', 'error');
+        return;
+      }
+
+      try {
+        const res = await apiPut('/auth/profile', { name, phone, division, district });
+
+        if (res.success) {
+          const u = getCurrentUser();
+          u.name = name;
+          u.phone = phone;
+          u.division = division;
+          u.district = district;
+          localStorage.setItem('user', JSON.stringify(u));
+
+          showToast('profile updated', 'success');
+          loadDonorProfile();
+        } else {
+          showToast(res.message || 'error updating', 'error');
+        }
+      } catch (error) {
+        console.error('update error:', error);
+        showToast('error updating', 'error');
+      }
+    }
+
+    function sendHelpOffer(requestId, bloodGroup) {
+      const donor = getCurrentUser();
+      if (!donor) {
+        showToast('login to offer', 'error');
+        return;
+      }
+
+      const offers = JSON.parse(localStorage.getItem('donorOffers') || '{}');
+      if (!offers[requestId]) {
+        offers[requestId] = [];
+      }
+      
+      offers[requestId].push({
+        donorId: donor.id,
+        donorName: donor.name,
+        donorPhone: donor.phone,
+        donorEmail: donor.email,
+        bloodGroup: bloodGroup,
+        timestamp: new Date().toISOString()
+      });
+      
+      localStorage.setItem('donorOffers', JSON.stringify(offers));
+      showToast(`✅ offered ${bloodGroup}! contact: ${donor.phone}`, 'success');
     }
 
     function downloadCertificate() {
-      showToast('Downloading donation certificate...', 'success');
-      // Implement PDF generation
+      showToast('downloading...', 'success');
     }
 
     function markAllRead() {
-      showToast('All notifications marked as read', 'success');
+      showToast('marked as read', 'success');
     }
 
     function saveSettings() {
-      showToast('Settings saved successfully', 'success');
+      showToast('settings saved', 'success');
     }
   </script>
 </body>

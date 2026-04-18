@@ -1,23 +1,11 @@
-/**
- * =========================================
- * Stock Controller
- * File: controllers/stockController.js
- * Purpose: Handle blood stock management
- * =========================================
- */
-
 const { pool } = require('../config/db');
 
-/**
- * Get all blood stock
- * GET /api/stock
- */
 const getAllStock = async (req, res) => {
   try {
-    const connection = await pool.getConnection();
+    const conn = await pool.getConnection();
 
     try {
-      const [stock] = await connection.query(
+      const [stock] = await conn.query(
         `SELECT blood_group, units_available, 
                 CASE 
                   WHEN units_available > 10 THEN 'HIGH'
@@ -35,29 +23,24 @@ const getAllStock = async (req, res) => {
         data: stock,
       });
     } finally {
-      connection.release();
+      conn.release();
     }
   } catch (error) {
-    console.error('Get Stock Error:', error);
+    console.error('get stock error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch blood stock',
-      error: error.message,
+      message: 'failed to fetch stock',
     });
   }
 };
 
-/**
- * Get stock for specific blood group
- * GET /api/stock/:blood_group
- */
 const getStockByBloodGroup = async (req, res) => {
   try {
     const { blood_group } = req.params;
-    const connection = await pool.getConnection();
+    const conn = await pool.getConnection();
 
     try {
-      const [stock] = await connection.query(
+      const [stock] = await conn.query(
         `SELECT blood_group, units_available, updated_at
          FROM blood_stock
          WHERE blood_group = ?`,
@@ -67,7 +50,7 @@ const getStockByBloodGroup = async (req, res) => {
       if (stock.length === 0) {
         return res.status(404).json({
           success: false,
-          message: 'Blood group not found in stock.',
+          message: 'blood group not found',
         });
       }
 
@@ -76,14 +59,13 @@ const getStockByBloodGroup = async (req, res) => {
         data: stock[0],
       });
     } finally {
-      connection.release();
+      conn.release();
     }
   } catch (error) {
-    console.error('Get Stock by Blood Group Error:', error);
+    console.error('get stock error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch blood stock',
-      error: error.message,
+      message: 'failed to fetch stock',
     });
   }
 };

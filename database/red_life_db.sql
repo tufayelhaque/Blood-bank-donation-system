@@ -303,14 +303,14 @@ INSERT INTO blood_stock (blood_group, units_available, source) VALUES
 -- INSERT: Sample Users (Admin, Donors, Requesters)
 -- ============================================================================
 INSERT INTO users (name, email, password_hash, phone, role, division, district, blood_group) VALUES
-('Admin User', 'admin@redlife.com', '$2a$10$..admin_hash..', '01700000001', 'admin', 'Dhaka', 'Dhaka', 'O+'),
-('Mohammad Rahim', 'rahim@email.com', '$2a$10$..hash1..', '01711223344', 'donor', 'Dhaka', 'Dhaka', 'A+'),
-('Fatema Begum', 'fatema@email.com', '$2a$10$..hash2..', '01712334455', 'donor', 'Chittagong', 'Chittagong', 'B+'),
-('Ahmed Hassan', 'ahmed@email.com', '$2a$10$..hash3..', '01713445566', 'donor', 'Rajshahi', 'Rajshahi', 'O+'),
-('Sophia Khan', 'sophia@email.com', '$2a$10$..hash4..', '01714556677', 'donor', 'Khulna', 'Khulna', 'AB+'),
-('Jalal Ahmed', 'jalal@email.com', '$2a$10$..hash5..', '01715667788', 'donor', 'Barisal', 'Barisal', 'B-'),
-('Requester One', 'req1@email.com', '$2a$10$..hash6..', '01716778899', 'requester', 'Dhaka', 'Dhaka', 'A+'),
-('Requester Two', 'req2@email.com', '$2a$10$..hash7..', '01717889900', 'requester', 'Sylhet', 'Sylhet', 'O+');
+('Admin User', 'admin@redlife.com', '$2a$10$U/ZajWJnrYbl2SENlzF8HOUGn1bwEDCMVpZSJEk56qs/0sHVPGiIK', '01700000001', 'admin', 'Dhaka', 'Dhaka', 'O+'),
+('Mohammad Rahim', 'rahim@email.com', '$2a$10$CkPgokVdEz4Z/ivZOyC2.unexXmXJCBwsBmvCGx7xGH1N9hTr9vnO', '01711223344', 'donor', 'Dhaka', 'Dhaka', 'A+'),
+('Fatema Begum', 'fatema@email.com', '$2a$10$pdrvaX7z4PnBPyt0f03Ksesfgk.Vc5jQL2uvh4ngaYKOFMBxjh68.', '01712334455', 'donor', 'Chittagong', 'Chittagong', 'B+'),
+('Ahmed Hassan', 'ahmed@email.com', '$2a$10$h7NsUP3YluVjs2PpYbrfoOZmxVOkPHE.hAvtAPKb/YPusBWQVfrM2', '01713445566', 'donor', 'Rajshahi', 'Rajshahi', 'O+'),
+('Sophia Khan', 'sophia@email.com', '$2a$10$tbLSM.2MIGb.LLU5oxuFsOyGsdfCg6bSiY/F/cTimxZtzrYocJ5F2', '01714556677', 'donor', 'Khulna', 'Khulna', 'AB+'),
+('Jalal Ahmed', 'jalal@email.com', '$2a$10$7Q79WmeIE/T08Z5H59VtJ.36oldGdZWjwEPg7cNkUxV6P/UbKSLUq', '01715667788', 'donor', 'Barisal', 'Barisal', 'B-'),
+('Requester One', 'req1@email.com', '$2a$10$yQoWhKUfx9osSGzPIiWUquInDH7ZKOeA/Jz1MqNlo0.xKXNin82b.', '01716778899', 'requester', 'Dhaka', 'Dhaka', 'A+'),
+('Requester Two', 'req2@email.com', '$2a$10$7RU30YTi/ZJQ4uYcxJ/Nauf1SMmsoBgEjdKk8682vI2RmQsti5fqa', '01717889900', 'requester', 'Sylhet', 'Sylhet', 'O+');
 
 -- ============================================================================
 -- INSERT: Sample Donors Details

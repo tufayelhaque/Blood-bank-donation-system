@@ -1,19 +1,5 @@
-/**
- * dashboard.js - Admin Dashboard JavaScript Module
- * 
- * Purpose: Handle all dashboard functionality including charts, data fetching,
- * filtering, searching, and table management for admin panel.
- * 
- * Features:
- * - Real-time chart initialization and updates
- * - API data fetching and table population
- * - Search and filter functionality
- * - Modal interactions
- * - Role-based access control
- * - Performance optimization for real-time updates
- */
+// admin dashboard module
 
-// Global variables
 let donorsData = [];
 let requestsData = [];
 let stockData = [];
@@ -21,89 +7,113 @@ let hospitalsData = [];
 let currentPage = 1;
 const itemsPerPage = 10;
 
-// Chart instances
 let bloodGroupChart = null;
 let donationTrendChart = null;
 let requestsChart = null;
 
-/**
- * Initialize dashboard on DOM load
- */
 document.addEventListener('DOMContentLoaded', async () => {
-  const user = getCurrentUser();
-  document.getElementById('userMenuLink').style.display = 'block';
-  document.getElementById('userMenuLink').textContent = `👤 ${user.email.split('@')[0]}`;
-  
-  await loadDashboardData();
-  initializeCharts();
-});
-
-/**
- * Load all dashboard data from API
- */
-async function loadDashboardData() {
   try {
-    // Verify user is admin
     const user = getCurrentUser();
     if (!user || user.role !== 'admin') {
-      showToast('Unauthorized: Only admins can access this dashboard', 'error');
+      showToast('only admins can access this', 'error');
+      setTimeout(() => {
+        window.location.href = 'login.html';
+      }, 1500);
+      return;
+    }
+    console.log('Dashboard loaded');
+  } catch (error) {
+    console.error('Dashboard init error:', error);
+  }
+});
+
+function checkAuthError(res) {
+  if (res?.message?.toLowerCase?.().includes('unauthorized') ||
+      res?.message?.toLowerCase?.().includes('not authorized') ||
+      res?.message?.toLowerCase?.().includes('forbidden')) {
+    logout();
+    return true;
+  }
+  return false;
+}
+
+async function loadDashboardData() {
+  try {
+    const user = getCurrentUser();
+    if (!user || user.role !== 'admin') {
+      showToast('only admins allowed', 'error');
       setTimeout(() => {
         window.location.href = 'login.html';
       }, 1500);
       return;
     }
 
-    // Load all data in parallel
-    const results = await Promise.all([
-      apiGet('/donors').catch(e => ({ data: [], error: e })),
-      apiGet('/requests').catch(e => ({ data: [], error: e })),
-      apiGet('/stock').catch(e => ({ data: [], error: e })),
-      apiGet('/hospitals').catch(e => ({ data: [], error: e }))
+    console.log('loading data...');
+    
+    const [donorsRes, requestsRes, stockRes, hospitalsRes] = await Promise.all([
+      apiGet('/donors').catch(e => { console.error('donors error:', e); return { data: [], error: e }; }),
+      apiGet('/requests').catch(e => { console.error('requests error:', e); return { data: [], error: e }; }),
+      apiGet('/stock').catch(e => { console.error('stock error:', e); return { data: [], error: e }; }),
+      apiGet('/hospitals').catch(e => { console.error('hospitals error:', e); return { data: [], error: e }; })
     ]);
 
-    donorsData = (results[0]?.data || results[0]?.donors || []);
-    requestsData = (results[1]?.data || results[1]?.requests || []);
-    stockData = (results[2]?.data || results[2]?.stock || []);
-    hospitalsData = (results[3]?.data || results[3]?.hospitals || []);
+    if (checkAuthError(donorsRes) || checkAuthError(requestsRes) || 
+        checkAuthError(stockRes) || checkAuthError(hospitalsRes)) {
+      showToast('session expired, login again', 'error');
+      return;
+    }
 
-    console.log('Dashboard Data Loaded:', { donorsData, requestsData, stockData, hospitalsData });
+    donorsData = donorsRes?.data || [];
+    requestsData = requestsRes?.data || [];
+    stockData = stockRes?.data || [];
+    hospitalsData = hospitalsRes?.data || [];
 
-    // Update summary cards
+    console.log('data loaded:', { 
+      donors: donorsData.length, 
+      requests: requestsData.length,
+      stock: stockData.length,
+      hospitals: hospitalsData.length
+    });
+
     updateSummaryCards();
-    
-    // Populate tables
     populateRecentRequests();
     populateDonorsTable();
     populateRequestsTable();
     populateStockCards();
     populateHospitalsTable();
-    
-    // Initialize charts with data
     initializeCharts();
     
   } catch (error) {
-    console.error('Error loading dashboard data:', error);
-    showToast('Error loading dashboard data: ' + error.message, 'error');
+    console.error('load error:', error);
+    showToast('error loading data: ' + error.message, 'error');
   }
 }
 
-/**
- * Update summary cards with animated values
- */
 function updateSummaryCards() {
-  // Total Donors
-  animateValue('totalDonors', 0, donorsData.length, 1000);
-  
-  // Total Units Available
-  const totalUnits = stockData.reduce((sum, item) => sum + item.units_available, 0);
-  animateValue('totalUnits', 0, totalUnits, 1000);
-  
-  // Pending Requests
-  const pendingRequests = requestsData.filter(r => r.status === 'pending').length;
-  animateValue('pendingRequests', 0, pendingRequests, 1000);
-  
-  // Total Hospitals
-  animateValue('totalHospitals', 0, hospitalsData.length, 1000);
+  try {
+    const totalDonors = donorsData?.length || 0;
+    console.log('Total Donors:', totalDonors, 'Data:', donorsData);
+    animateValue('totalDonors', 0, totalDonors, 1000);
+    
+    const totalUnits = (stockData || []).reduce((sum, item) => {
+      const units = parseInt(item.units_available) || 0;
+      return sum + units;
+    }, 0);
+    console.log('Total Units:', totalUnits);
+    animateValue('totalUnits', 0, totalUnits, 1000);
+    
+    // Pending Requests
+    const pendingRequests = (requestsData || []).filter(r => r.status === 'pending').length;
+    console.log('Pending Requests:', pendingRequests);
+    animateValue('pendingRequests', 0, pendingRequests, 1000);
+    
+    // Total Hospitals
+    const totalHospitalsCount = hospitalsData?.length || 0;
+    console.log('Total Hospitals:', totalHospitalsCount);
+    animateValue('totalHospitals', 0, totalHospitalsCount, 1000);
+  } catch (error) {
+    console.error('Error updating summary cards:', error);
+  }
 }
 
 /**
@@ -127,6 +137,20 @@ function animateValue(id, start, end, duration) {
  * Initialize Chart.js charts
  */
 function initializeCharts() {
+  // Destroy existing charts before creating new ones to avoid canvas reuse error
+  if (bloodGroupChart) {
+    bloodGroupChart.destroy();
+    bloodGroupChart = null;
+  }
+  if (donationTrendChart) {
+    donationTrendChart.destroy();
+    donationTrendChart = null;
+  }
+  if (requestsChart) {
+    requestsChart.destroy();
+    requestsChart = null;
+  }
+
   const ctx1 = document.getElementById('bloodGroupChart')?.getContext('2d');
   const ctx2 = document.getElementById('donationTrendChart')?.getContext('2d');
   const ctx3 = document.getElementById('requestsChart')?.getContext('2d');
@@ -234,14 +258,20 @@ function populateRecentRequests() {
   tbody.innerHTML = '';
   const recent = requestsData.slice(0, 5);
   
+  if (recent.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: #999;">No requests yet</td></tr>';
+    return;
+  }
+  
   recent.forEach(request => {
     const row = document.createElement('tr');
     row.innerHTML = `
-      <td>${request.patient_name}</td>
-      <td><span class="blood-badge">${request.blood_group}</span></td>
-      <td>${request.units_needed}</td>
-      <td>${request.hospital_name}</td>
-      <td><span class="badge ${getStatusClass(request.status)}">${request.status}</span></td>
+      <td>${request.patient_name || 'N/A'}</td>
+      <td><span class="blood-badge">${request.blood_group || 'N/A'}</span></td>
+      <td>${request.units_needed || 0}</td>
+      <td>${request.hospital_name || 'N/A'}</td>
+      <td><span class="badge ${getStatusClass(request.status)}">${request.urgency || 'normal'}</span></td>
+      <td><span class="badge ${getStatusClass(request.status)}">${request.status || 'pending'}</span></td>
       <td>
         <button class="btn-small" onclick="updateRequestStatus(${request.id}, 'fulfilled')">Fulfill</button>
       </td>
@@ -254,17 +284,22 @@ function populateRecentRequests() {
  * Populate donors table
  */
 function populateDonorsTable() {
-  const tbody = document.getElementById('donorsTableBody');
+  const tbody = document.getElementById('donorsTable');
   if (!tbody) return;
   
   tbody.innerHTML = '';
   
+  if (donorsData.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #999;">No donors registered</td></tr>';
+    return;
+  }
+  
   donorsData.forEach(donor => {
     const row = document.createElement('tr');
     row.innerHTML = `
-      <td>${donor.name}</td>
-      <td><span class="blood-badge">${donor.blood_group}</span></td>
-      <td>${donor.division}</td>
+      <td>${donor.name || 'N/A'}</td>
+      <td><span class="blood-badge">${donor.blood_group || 'N/A'}</span></td>
+      <td>${donor.division || 'N/A'}</td>
       <td>${donor.phone || 'N/A'}</td>
       <td>${donor.last_donation_date ? formatDate(donor.last_donation_date) : 'Never'}</td>
       <td>
@@ -280,27 +315,35 @@ function populateDonorsTable() {
  * Populate requests table
  */
 function populateRequestsTable() {
-  const tbody = document.getElementById('requestsTableBody');
+  const tbody = document.getElementById('requestsTable');
   if (!tbody) return;
   
   tbody.innerHTML = '';
+  
+  if (requestsData.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #999;">No requests found</td></tr>';
+    return;
+  }
   
   requestsData.forEach(request => {
     const row = document.createElement('tr');
     const statusClass = getStatusClass(request.status);
     row.innerHTML = `
-      <td>${request.patient_name}</td>
-      <td><span class="blood-badge">${request.blood_group}</span></td>
-      <td>${request.units_needed}</td>
-      <td><span class="urgency-badge urgency-${request.urgency_level}">${request.urgency_level}</span></td>
-      <td>${request.hospital_name}</td>
-      <td><span class="badge ${statusClass}">${request.status}</span></td>
+      <td>${request.patient_name || 'N/A'}</td>
+      <td><span class="blood-badge">${request.blood_group || 'N/A'}</span></td>
+      <td>${request.units_needed || 0}</td>
+      <td><span class="urgency-badge urgency-${request.urgency_level || 'normal'}">${request.urgency_level || 'normal'}</span></td>
+      <td>${request.hospital_name || 'N/A'}</td>
+      <td><span class="badge ${statusClass}">${request.status || 'pending'}</span></td>
       <td>
         <select onchange="updateRequestStatus(${request.id}, this.value)" class="status-select">
           <option value="pending" ${request.status === 'pending' ? 'selected' : ''}>Pending</option>
           <option value="fulfilled" ${request.status === 'fulfilled' ? 'selected' : ''}>Fulfilled</option>
           <option value="cancelled" ${request.status === 'cancelled' ? 'selected' : ''}>Cancelled</option>
         </select>
+      </td>
+      <td>
+        <button class="btn-small btn-delete" onclick="removeRequest(${request.id})">Delete</button>
       </td>
     `;
     tbody.appendChild(row);
@@ -311,25 +354,35 @@ function populateRequestsTable() {
  * Populate stock cards
  */
 function populateStockCards() {
-  const container = document.getElementById('stockCardsContainer');
+  const container = document.getElementById('stockCards');
   if (!container) return;
   
   container.innerHTML = '';
+  
+  if (stockData.length === 0) {
+    container.innerHTML = '<p style="text-align: center; color: #999; grid-column: 1/-1;">No blood stock data available</p>';
+    return;
+  }
   
   stockData.forEach(stock => {
     const statusClass = getStockStatus(stock.units_available);
     const card = document.createElement('div');
     card.className = 'stock-card';
+    card.style.cssText = `
+      padding: 15px;
+      background: #f8f9fa;
+      border-radius: 8px;
+      border-left: 4px solid #8B0000;
+      text-align: center;
+    `;
     card.innerHTML = `
-      <div style="display: flex; justify-content: space-between; align-items: center;">
-        <div>
-          <div class="blood-badge" style="font-size: 1.5rem; display: inline-block;">${stock.blood_group}</div>
-          <p style="margin: 10px 0 0 0;">${stock.units_available} units available</p>
-          <p style="color: #999; font-size: 0.9rem;">Status: <span class="badge ${statusClass}">${statusClass}</span></p>
-        </div>
-        <input type="number" placeholder="New units" id="stock-${stock.blood_group}" min="0" style="width: 80px;">
-        <button class="btn-small" onclick="updateStock('${stock.blood_group}')">Update</button>
-      </div>
+      <div class="blood-badge" style="font-size: 1.5rem; display: inline-block; margin-bottom: 10px;">${stock.blood_group || 'N/A'}</div>
+      <p style="margin: 10px 0 0 0; font-weight: bold;">${stock.units_available || 0} units</p>
+      <p style="color: #999; font-size: 0.9rem; margin: 5px 0;">
+        <span class="badge" style="background: ${statusClass === 'CRITICAL' ? '#dc3545' : statusClass === 'LOW' ? '#ffc107' : statusClass === 'MEDIUM' ? '#17a2b8' : '#28a745'}; color: white; padding: 3px 6px; border-radius: 3px;">${statusClass}</span>
+      </p>
+      <input type="number" placeholder="New units" id="stock-${stock.blood_group}" min="0" style="width: 80px; padding: 5px; margin-top: 10px;">
+      <button class="btn-small" onclick="updateStock('${stock.blood_group}')" style="display: block; margin-top: 5px; width: 100%;">Update</button>
     `;
     container.appendChild(card);
   });
@@ -339,17 +392,22 @@ function populateStockCards() {
  * Populate hospitals table
  */
 function populateHospitalsTable() {
-  const tbody = document.getElementById('hospitalsTableBody');
+  const tbody = document.getElementById('hospitalsTable');
   if (!tbody) return;
   
   tbody.innerHTML = '';
   
+  if (hospitalsData.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #999;">No hospitals registered</td></tr>';
+    return;
+  }
+  
   hospitalsData.forEach(hospital => {
     const row = document.createElement('tr');
     row.innerHTML = `
-      <td>${hospital.name}</td>
-      <td>${hospital.division}</td>
-      <td>${hospital.district}</td>
+      <td>${hospital.name || 'N/A'}</td>
+      <td>${hospital.division || 'N/A'}</td>
+      <td>${hospital.district || 'N/A'}</td>
       <td>${hospital.phone || 'N/A'}</td>
       <td>${hospital.email || 'N/A'}</td>
       <td>
@@ -428,9 +486,15 @@ function searchDonors() {
 async function updateRequestStatus(requestId, newStatus) {
   try {
     const response = await apiPut(`/requests/${requestId}/status`, { status: newStatus });
+    if (checkAuthError(response)) {
+      showToast('Your session has expired. Please login again.', 'error');
+      return;
+    }
     if (response.success) {
       showToast('Request status updated', 'success');
       await loadDashboardData();
+    } else {
+      showToast(response.message || 'Error updating status', 'error');
     }
   } catch (error) {
     console.error('Error updating request status:', error);
@@ -453,9 +517,15 @@ async function updateStock(bloodGroup) {
       blood_group: bloodGroup,
       units_available: parseInt(newUnits)
     });
+    if (checkAuthError(response)) {
+      showToast('Your session has expired. Please login again.', 'error');
+      return;
+    }
     if (response.success) {
       showToast('Stock updated', 'success');
       await loadDashboardData();
+    } else {
+      showToast(response.message || 'Error updating stock', 'error');
     }
   } catch (error) {
     console.error('Error updating stock:', error);
@@ -485,24 +555,198 @@ function getStockStatus(units) {
   return 'CRITICAL';
 }
 
-// Placeholder functions for future implementation
+/**
+ * View donor details in a modal
+ */
 function viewDonor(id) {
-  showToast('View donor details - implement modal', 'info');
+  const donor = donorsData.find(d => d.id === id);
+  if (!donor) {
+    showToast('Donor not found', 'error');
+    return;
+  }
+
+  const content = `
+    <p><strong>Name:</strong> ${donor.name || 'N/A'}</p>
+    <p><strong>Email:</strong> ${donor.email || 'N/A'}</p>
+    <p><strong>Phone:</strong> ${donor.phone || 'N/A'}</p>
+    <p><strong>Blood Group:</strong> ${donor.blood_group || 'N/A'}</p>
+    <p><strong>Division:</strong> ${donor.division || 'N/A'}</p>
+    <p><strong>District:</strong> ${donor.district || 'N/A'}</p>
+    <p><strong>Last Donation:</strong> ${donor.last_donation_date ? formatDate(donor.last_donation_date) : 'Never'}</p>
+  `;
+
+  showModal('Donor Details', content, [
+    { text: 'Close', onClick: function() { this.parentElement.parentElement.parentElement.remove(); } }
+  ]);
 }
 
-function removeDonor(id) {
-  if (confirm('Are you sure?')) {
-    showToast('Donor removed', 'success');
+/**
+ * Delete a donor
+ */
+async function removeDonor(id) {
+  if (!confirm('Are you sure you want to remove this donor?')) {
+    return;
+  }
+
+  try {
+    const response = await apiDelete(`/donors/${id}`);
+    if (checkAuthError(response)) {
+      showToast('Your session has expired. Please login again.', 'error');
+      return;
+    }
+    if (response.success) {
+      showToast('Donor removed successfully', 'success');
+      await loadDashboardData();
+    } else {
+      showToast(response.message || 'Error removing donor', 'error');
+    }
+  } catch (error) {
+    console.error('Error removing donor:', error);
+    showToast('Error removing donor', 'error');
   }
 }
 
-function editHospital(id) {
-  showToast('Edit hospital - implement modal', 'info');
+/**
+ * Delete a request
+ */
+async function removeRequest(id) {
+  if (!confirm('Are you sure you want to delete this request?')) {
+    return;
+  }
+
+  try {
+    const response = await apiDelete(`/requests/${id}`);
+    if (checkAuthError(response)) {
+      showToast('Your session has expired. Please login again.', 'error');
+      return;
+    }
+    if (response.success) {
+      showToast('Request deleted successfully', 'success');
+      await loadDashboardData();
+    } else {
+      showToast(response.message || 'Error deleting request', 'error');
+    }
+  } catch (error) {
+    console.error('Error deleting request:', error);
+    showToast('Error deleting request', 'error');
+  }
 }
 
-function removeHospital(id) {
-  if (confirm('Are you sure?')) {
-    showToast('Hospital removed', 'success');
+/**
+ * Edit hospital details in a modal
+ */
+function editHospital(id) {
+  const hospital = hospitalsData.find(h => h.id === id);
+  if (!hospital) {
+    showToast('Hospital not found', 'error');
+    return;
+  }
+
+  const content = `
+    <form id="editHospitalForm">
+      <div class="form-group" style="margin-bottom: 15px;">
+        <label>Hospital Name</label>
+        <input type="text" id="hospName" value="${hospital.name || ''}" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+      </div>
+      <div class="form-group" style="margin-bottom: 15px;">
+        <label>Division</label>
+        <input type="text" id="hospDivision" value="${hospital.division || ''}" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+      </div>
+      <div class="form-group" style="margin-bottom: 15px;">
+        <label>District</label>
+        <input type="text" id="hospDistrict" value="${hospital.district || ''}" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+      </div>
+      <div class="form-group" style="margin-bottom: 15px;">
+        <label>Phone</label>
+        <input type="text" id="hospPhone" value="${hospital.phone || ''}" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+      </div>
+      <div class="form-group" style="margin-bottom: 15px;">
+        <label>Email</label>
+        <input type="email" id="hospEmail" value="${hospital.email || ''}" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+      </div>
+    </form>
+  `;
+
+  showModal('Edit Hospital', content, [
+    { 
+      text: 'Save',
+      primary: true,
+      onClick: function() {
+        updateHospital(id);
+        this.parentElement.parentElement.parentElement.remove();
+      }
+    },
+    { 
+      text: 'Cancel',
+      onClick: function() { this.parentElement.parentElement.parentElement.remove(); }
+    }
+  ]);
+}
+
+/**
+ * Update hospital details
+ */
+async function updateHospital(id) {
+  const name = document.getElementById('hospName')?.value;
+  const division = document.getElementById('hospDivision')?.value;
+  const district = document.getElementById('hospDistrict')?.value;
+  const phone = document.getElementById('hospPhone')?.value;
+  const email = document.getElementById('hospEmail')?.value;
+
+  if (!name || !division || !district) {
+    showToast('Please fill in all required fields', 'warning');
+    return;
+  }
+
+  try {
+    const response = await apiPut(`/hospitals/${id}`, {
+      name,
+      division,
+      district,
+      phone,
+      email
+    });
+
+    if (checkAuthError(response)) {
+      showToast('Your session has expired. Please login again.', 'error');
+      return;
+    }
+
+    if (response.success) {
+      showToast('Hospital updated successfully', 'success');
+      await loadDashboardData();
+    } else {
+      showToast(response.message || 'Error updating hospital', 'error');
+    }
+  } catch (error) {
+    console.error('Error updating hospital:', error);
+    showToast('Error updating hospital', 'error');
+  }
+}
+
+/**
+ * Delete a hospital
+ */
+async function removeHospital(id) {
+  if (!confirm('Are you sure you want to remove this hospital?')) {
+    return;
+  }
+
+  try {
+    const response = await apiDelete(`/hospitals/${id}`);
+    if (checkAuthError(response)) {
+      showToast('Your session has expired. Please login again.', 'error');
+      return;
+    }
+    if (response.success) {
+      showToast('Hospital removed successfully', 'success');
+      await loadDashboardData();
+    } else {
+      showToast(response.message || 'Error removing hospital', 'error');
+    }
+  } catch (error) {
+    console.error('Error removing hospital:', error);
+    showToast('Error removing hospital', 'error');
   }
 }
 
@@ -520,4 +764,92 @@ function formatDate(dateString) {
  */
 function logoutDashboard() {
   logout();
+}
+
+/**
+ * Load and display donors table (called when Donors section is clicked)
+ */
+function loadDonorsList() {
+  const tbody = document.getElementById('donorsTable');
+  if (tbody && donorsData.length > 0) {
+    populateDonorsTable();
+  } else if (tbody) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #999;">Refreshing donors data...</td></tr>';
+    loadDashboardData();
+  }
+}
+
+/**
+ * Load and display requests table (called when Requests section is clicked)
+ */
+function loadRequestsTable() {
+  const tbody = document.getElementById('requestsTable');
+  if (tbody && requestsData.length > 0) {
+    populateRequestsTable();
+  } else if (tbody) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: #999;">Refreshing requests data...</td></tr>';
+    loadDashboardData();
+  }
+}
+
+/**
+ * Load and display stock data (called when Blood Stock section is clicked)
+ */
+function loadStockData() {
+  // Populate stock cards at the top
+  const cardsContainer = document.getElementById('stockCards');
+  if (cardsContainer && stockData.length > 0) {
+    populateStockCards();
+  }
+  
+  // Populate stock history table
+  const tbody = document.getElementById('stockTable');
+  if (tbody) {
+    tbody.innerHTML = '';
+    if (stockData.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #999;">No stock data available</td></tr>';
+    } else {
+      stockData.forEach(stock => {
+        const row = document.createElement('tr');
+        const statusClass = getStockStatus(stock.units_available);
+        row.innerHTML = `
+          <td>${stock.blood_group || 'N/A'}</td>
+          <td>${stock.units_available || 0}</td>
+          <td><span class="badge" style="background: ${statusClass === 'CRITICAL' ? '#dc3545' : statusClass === 'LOW' ? '#ffc107' : statusClass === 'MEDIUM' ? '#17a2b8' : '#28a745'}; color: white; padding: 3px 6px; border-radius: 3px;">${statusClass}</span></td>
+          <td>${stock.updated_at ? formatDate(stock.updated_at) : 'N/A'}</td>
+        `;
+        tbody.appendChild(row);
+      });
+    }
+  }
+}
+
+/**
+ * Load and display hospitals table (called when Hospitals section is clicked)
+ */
+function loadHospitalsTable() {
+  const tbody = document.getElementById('hospitalsTable');
+  if (tbody && hospitalsData.length > 0) {
+    populateHospitalsTable();
+  }
+}
+
+/**
+ * Load and display notifications (called when Notifications section is clicked)
+ */
+function loadNotifications() {
+  const notifications = document.getElementById('notifications');
+  if (notifications) {
+    const container = notifications.querySelector('div') || notifications;
+    container.innerHTML = '<p style="text-align: center; color: #999; padding: 20px;">No notifications yet</p>';
+  }
+}
+
+/**
+ * Initialize charts (called when Dashboard section is clicked)
+ */
+function initCharts() {
+  // Charts are already initialized in initializeCharts()
+  // This is just a wrapper for compatibility
+  console.log('Charts already initialized');
 }

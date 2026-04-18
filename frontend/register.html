@@ -296,14 +296,13 @@
     <div class="register-form-container">
       <div class="register-header">
         <h1>🩸 Join Red Life</h1>
-        <p>Register to become a blood donor or request blood</p>
+        <p>Create your account - be a donor and requester</p>
       </div>
 
       <!-- Progress Bar -->
       <div class="progress-bar">
         <div class="progress-step active" onclick="goToStep(1)">1</div>
         <div class="progress-step" onclick="goToStep(2)">2</div>
-        <div class="progress-step" onclick="goToStep(3)">3</div>
       </div>
 
       <form id="registerForm">
@@ -355,9 +354,9 @@
           </div>
         </div>
 
-        <!-- Step 2: Location & Role -->
+        <!-- Step 2: Location & Blood Group -->
         <div class="form-step step-2">
-          <h3 style="margin-bottom: 25px;">Location & Role</h3>
+          <h3 style="margin-bottom: 25px;">Location & Blood Type</h3>
 
           <div class="form-group">
             <label for="division">Division</label>
@@ -376,11 +375,6 @@
           </div>
 
           <div class="form-group">
-            <label for="thana">Thana/Upazila</label>
-            <input type="text" id="thana" placeholder="Your thana/upazila">
-          </div>
-
-          <div class="form-group">
             <label for="bloodGroup">Blood Group</label>
             <select id="bloodGroup" required>
               <option value="">Select Blood Group</option>
@@ -396,73 +390,10 @@
             <div class="error" id="bloodGroupError"></div>
           </div>
 
-          <div class="form-group">
-            <label>I want to register as:</label>
-            <div class="role-options">
-              <div class="role-option">
-                <input type="radio" id="roleDonor" name="role" value="donor" onchange="toggleDonorFields()">
-                <label for="roleDonor" class="role-label">💉 Blood Donor</label>
-              </div>
-              <div class="role-option">
-                <input type="radio" id="roleRequester" name="role" value="requester" onchange="toggleDonorFields()">
-                <label for="roleRequester" class="role-label">🏥 Patient/Requester</label>
-              </div>
-            </div>
-            <div class="error" id="roleError"></div>
-          </div>
-
-          <div class="form-buttons">
-            <button type="button" class="btn-back" onclick="previousStep()">Back</button>
-            <button type="button" class="btn-next" onclick="nextStep()">Next</button>
-          </div>
-        </div>
-
-        <!-- Step 3: Donor Information (Conditional) -->
-        <div class="form-step step-3">
-          <h3 style="margin-bottom: 25px;">Donor Information</h3>
-          <p style="color: #666; margin-bottom: 20px;">Complete your donor profile</p>
-
-          <div class="form-group">
-            <label for="age">Age</label>
-            <input type="number" id="age" min="18" placeholder="Your age">
-          </div>
-
-          <div class="form-group">
-            <label for="weight">Weight (kg) - minimum 50kg</label>
-            <input type="number" id="weight" min="50" placeholder="Your weight in kg">
-          </div>
-
-          <div class="form-group">
-            <label for="lastDonation">Last Donation Date (if any)</label>
-            <input type="date" id="lastDonation">
-          </div>
-
-          <div class="form-group">
-            <label>Medical Conditions (select if applicable)</label>
-            <div class="checkbox-group">
-              <div class="checkbox-item">
-                <input type="checkbox" id="diabetes" value="Diabetes">
-                <label for="diabetes">Diabetes</label>
-              </div>
-              <div class="checkbox-item">
-                <input type="checkbox" id="bloodPressure" value="High Blood Pressure">
-                <label for="bloodPressure">High BP</label>
-              </div>
-              <div class="checkbox-item">
-                <input type="checkbox" id="hepatitis" value="Hepatitis">
-                <label for="hepatitis">Hepatitis</label>
-              </div>
-              <div class="checkbox-item">
-                <input type="checkbox" id="asthma" value="Asthma">
-                <label for="asthma">Asthma</label>
-              </div>
-            </div>
-          </div>
-
           <div class="terms-checkbox">
             <input type="checkbox" id="agreeTerms" required>
             <label for="agreeTerms">
-              I agree to the terms and conditions and give permission to store my health information
+              I agree to the terms and conditions
             </label>
             <div class="error" id="termsError"></div>
           </div>
@@ -499,18 +430,6 @@
         bar.style.width = strength + '%';
         bar.style.background = strength < 30 ? '#dc3545' : strength < 70 ? '#ffc107' : '#28a745';
       });
-
-      // Show Step 3 only if registering as donor
-      document.getElementById('roleRequester').addEventListener('change', () => {
-        if (!isFormValid()) return;
-        const nextBtn = document.querySelector('.step-2 .btn-next');
-        nextBtn.textContent = 'Register';
-      });
-
-      document.getElementById('roleDonor').addEventListener('change', () => {
-        const nextBtn = document.querySelector('.step-2 .btn-next');
-        nextBtn.textContent = 'Next';
-      });
     }
 
     function calculatePasswordStrength(password) {
@@ -522,11 +441,6 @@
       if (/[0-9]/.test(password)) strength += 10;
       if (/[^a-zA-Z0-9]/.test(password)) strength += 10;
       return Math.min(strength, 100);
-    }
-
-    function toggleDonorFields() {
-      const isDonor = document.getElementById('roleDonor').checked;
-      // Donor fields will be shown in step 3 based on role selection
     }
 
     function updateDistricts() {
@@ -562,16 +476,6 @@
         }
       });
 
-      // Show Step 3 only if donor
-      if (step === 3) {
-        const isDonor = document.getElementById('roleDonor').checked;
-        if (!isDonor) {
-          // Skip to submission if requester
-          submitForm();
-          return;
-        }
-      }
-
       currentStep = step;
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -579,7 +483,7 @@
     function nextStep() {
       if (!isFormValid(currentStep)) return;
       const nextStep = currentStep + 1;
-      if (nextStep <= 3) {
+      if (nextStep <= 2) {
         showStep(nextStep);
       }
     }
@@ -621,21 +525,11 @@
         const division = document.getElementById('division').value;
         const district = document.getElementById('district').value;
         const bloodGroup = document.getElementById('bloodGroup').value;
-        const role = document.querySelector('input[name="role"]:checked');
+        const agreeTerms = document.getElementById('agreeTerms').checked;
 
         if (!division) errors.divisionError = 'Division is required';
         if (!district) errors.districtError = 'District is required';
         if (!bloodGroup) errors.bloodGroupError = 'Blood group is required';
-        if (!role) errors.roleError = 'Please select a role';
-      }
-
-      if (step === 3) {
-        const age = document.getElementById('age').value;
-        const weight = document.getElementById('weight').value;
-        const agreeTerms = document.getElementById('agreeTerms').checked;
-
-        if (!age || age < 18) errors.ageError = 'Must be 18 or older';
-        if (!weight || weight < 50) errors.weightError = 'Minimum weight is 50kg';
         if (!agreeTerms) errors.termsError = 'You must agree to terms';
       }
 
@@ -652,45 +546,39 @@
     }
 
     async function submitForm() {
-      if (!isFormValid(3) && document.getElementById('roleDonor').checked) return;
+      if (!isFormValid(2)) return;
 
       const formData = {
         name: document.getElementById('fullName').value,
         email: document.getElementById('email').value,
         phone: document.getElementById('phone').value,
         password: document.getElementById('password').value,
-        role: document.querySelector('input[name="role"]:checked')?.value || 'requester',
+        role: 'user',
         division: document.getElementById('division').value,
         district: document.getElementById('district').value,
         blood_group: document.getElementById('bloodGroup').value,
         nid_number: document.getElementById('nid').value,
       };
 
-      // Add donor fields if needed
-      if (formData.role === 'donor') {
-        formData.weight = document.getElementById('weight').value;
-        formData.age = document.getElementById('age').value;
-      }
-
       showSpinner();
 
       try {
-        const response = await apiPost('/auth/register', formData);
+        const res = await apiPost('/auth/register', formData);
         hideSpinner();
 
-        if (response.success) {
-          localStorage.setItem('token', response.token);
+        if (res.success) {
+          localStorage.setItem('token', res.token);
+          localStorage.setItem('user', JSON.stringify(res.user));
           showToast('Registration successful!', 'success');
           
           setTimeout(() => {
-            if (formData.role === 'donor') {
-              window.location.href = 'donor-portal.html';
-            } else {
-              window.location.href = 'index.html';
-            }
+            const basePath = window.location.pathname.includes('/red-life/') 
+              ? '/red-life/frontend/' 
+              : '/';
+            window.location.href = basePath + 'home.html';
           }, 1500);
         } else {
-          showToast(response.message || 'Registration failed', 'error');
+          showToast(res.message || 'Registration failed', 'error');
         }
       } catch (error) {
         hideSpinner();

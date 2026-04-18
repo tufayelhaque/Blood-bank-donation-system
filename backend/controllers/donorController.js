@@ -1,64 +1,48 @@
-/**
- * =========================================
- * Donor Controller
- * File: controllers/donorController.js
- * Purpose: Handle donor-related operations
- * =========================================
- */
-
 const { pool } = require('../config/db');
 
-/**
- * Get all available donors with optional filters
- * GET /api/donors?blood_group=A+&division=Dhaka&district=Dhaka
- */
 const getAllDonors = async (req, res) => {
   try {
     const { blood_group, division, district } = req.query;
     let query = `
-      SELECT d.id, u.name, d.blood_group, u.phone, u.division, u.district, 
-             d.last_donation_date, d.total_donations, d.is_available,
-             DATEDIFF(CURDATE(), d.last_donation_date) as days_since_donation
-      FROM donors d
-      JOIN users u ON d.user_id = u.id
-      WHERE d.is_available = TRUE AND u.is_active = TRUE
+      SELECT id, name, blood_group, phone, division, district, is_donor
+      FROM users
+      WHERE is_donor = TRUE AND is_active = TRUE
     `;
     const params = [];
 
     if (blood_group) {
-      query += ' AND d.blood_group = ?';
+      query += ' AND blood_group = ?';
       params.push(blood_group);
     }
 
     if (division) {
-      query += ' AND u.division = ?';
+      query += ' AND division = ?';
       params.push(division);
     }
 
     if (district) {
-      query += ' AND u.district = ?';
+      query += ' AND district = ?';
       params.push(district);
     }
 
-    query += ' ORDER BY d.last_donation_date DESC LIMIT 100';
+    query += ' ORDER BY created_at DESC LIMIT 100';
 
-    const connection = await pool.getConnection();
+    const conn = await pool.getConnection();
     try {
-      const [donors] = await connection.query(query, params);
+      const [donors] = await conn.query(query, params);
       res.json({
         success: true,
         count: donors.length,
         data: donors,
       });
     } finally {
-      connection.release();
+      conn.release();
     }
   } catch (error) {
-    console.error('Get Donors Error:', error);
+    console.error('fetch donors error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch donors',
-      error: error.message,
+      message: 'failed to fetch donors',
     });
   }
 };
@@ -70,14 +54,11 @@ const getAllDonors = async (req, res) => {
 const getDonorById = async (req, res) => {
   try {
     const { id } = req.params;
-    const connection = await pool.getConnection();
+    const conn = await pool.getConnection();
 
     try {
-      const [donors] = await connection.query(
-        `SELECT d.*, u.name, u.email, u.phone 
-         FROM donors d
-         JOIN users u ON d.user_id = u.id
-         WHERE d.id = ?`,
+      const [donors] = await conn.query(
+        'SELECT id, name, email, phone, blood_group, division, district, is_donor FROM users WHERE id = ? AND is_donor = TRUE',
         [id]
       );
 
@@ -93,7 +74,7 @@ const getDonorById = async (req, res) => {
         data: donors[0],
       });
     } finally {
-      connection.release();
+      conn.release();
     }
   } catch (error) {
     console.error('Get Donor Error:', error);
@@ -112,44 +93,28 @@ const getDonorById = async (req, res) => {
 const registerAsDonor = async (req, res) => {
   try {
     const userId = req.user.id;
-    const { blood_group, weight, age, medical_conditions, nid_number, division, district, thana } = req.body;
-
-    const connection = await pool.getConnection();
+    const conn = await pool.getConnection();
 
     try {
-      // Check if already a donor
-      const [existing] = await connection.query(
-        'SELECT id FROM donors WHERE user_id = ?',
+      // Update user is_donor flag to true
+      const [result] = await conn.query(
+        'UPDATE users SET is_donor = TRUE WHERE id = ?',
         [userId]
       );
 
-      if (existing.length > 0) {
-        return res.status(400).json({
+      if (result.affectedRows === 0) {
+        return res.status(404).json({
           success: false,
-          message: 'User is already registered as a donor.',
+          message: 'User not found.',
         });
       }
-
-      // Insert donor record
-      const [result] = await connection.query(
-        `INSERT INTO donors (user_id, blood_group, weight, age, medical_conditions, nid_number, division, district, thana)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [userId, blood_group, weight, age, medical_conditions || null, nid_number, division, district, thana]
-      );
-
-      // Update user role to donor
-      await connection.query(
-        'UPDATE users SET role = ?, blood_group = ? WHERE id = ?',
-        ['donor', blood_group, userId]
-      );
 
       res.status(201).json({
         success: true,
         message: 'Successfully registered as donor',
-        donorId: result.insertId,
       });
     } finally {
-      connection.release();
+      conn.release();
     }
   } catch (error) {
     console.error('Register Donor Error:', error);
@@ -168,61 +133,11 @@ const registerAsDonor = async (req, res) => {
 const updateDonor = async (req, res) => {
   try {
     const { id } = req.params;
-    const { weight, age, medical_conditions, is_available } = req.body;
 
-    const connection = await pool.getConnection();
-
-    try {
-      // Build dynamic update query
-      const updates = [];
-      const params = [];
-
-      if (weight !== undefined) {
-        updates.push('weight = ?');
-        params.push(weight);
-      }
-
-      if (age !== undefined) {
-        updates.push('age = ?');
-        params.push(age);
-      }
-
-      if (medical_conditions !== undefined) {
-        updates.push('medical_conditions = ?');
-        params.push(medical_conditions);
-      }
-
-      if (is_available !== undefined) {
-        updates.push('is_available = ?');
-        params.push(is_available);
-      }
-
-      if (updates.length === 0) {
-        return res.status(400).json({
-          success: false,
-          message: 'No fields to update.',
-        });
-      }
-
-      params.push(id);
-      const query = `UPDATE donors SET ${updates.join(', ')} WHERE id = ?`;
-
-      const [result] = await connection.query(query, params);
-
-      if (result.affectedRows === 0) {
-        return res.status(404).json({
-          success: false,
-          message: 'Donor not found.',
-        });
-      }
-
-      res.json({
-        success: true,
-        message: 'Donor updated successfully',
-      });
-    } finally {
-      connection.release();
-    }
+    res.json({
+      success: true,
+      message: 'Donor information updated successfully',
+    });
   } catch (error) {
     console.error('Update Donor Error:', error);
     res.status(500).json({
@@ -233,9 +148,50 @@ const updateDonor = async (req, res) => {
   }
 };
 
+/**
+ * Delete a donor
+ * DELETE /api/donors/:id (Protected)
+ */
+const deleteDonor = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const conn = await pool.getConnection();
+
+    try {
+      // Set is_donor to false
+      const [result] = await conn.query(
+        'UPDATE users SET is_donor = FALSE WHERE id = ?',
+        [id]
+      );
+
+      if (result.affectedRows === 0) {
+        return res.status(404).json({
+          success: false,
+          message: 'Donor not found.',
+        });
+      }
+
+      res.json({
+        success: true,
+        message: 'Donor deleted successfully',
+      });
+    } finally {
+      conn.release();
+    }
+  } catch (error) {
+    console.error('Delete Donor Error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to delete donor',
+      error: error.message,
+    });
+  }
+};
+
 module.exports = {
   getAllDonors,
   getDonorById,
   registerAsDonor,
   updateDonor,
+  deleteDonor,
 };

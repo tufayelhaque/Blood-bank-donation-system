@@ -1,25 +1,8 @@
-/**
- * =========================================
- * API Utility Functions
- * File: js/api.js
- * Purpose: Shared API and utility functions
- * =========================================
- */
-
-// Auto-detect API base URL
-// For development: http://localhost:5000/api
-// For XAMPP: http://localhost/red-life/backend/routes (proxy) or localhost:5000
+// API base URL
 const API_BASE = window.location.hostname === 'localhost' && window.location.port === ''
-  ? 'http://localhost:5000/api'  // XAMPP accessing backend on port 5000
-  : 'http://localhost:5000/api'; // Default to backend API server
+  ? 'http://localhost:5000/api'
+  : 'http://localhost:5000/api';
 
-// =========================================
-// API Helper Functions
-// =========================================
-
-/**
- * Generic GET request with auth token
- */
 async function apiGet(endpoint) {
   try {
     const token = localStorage.getItem('token');
@@ -31,21 +14,18 @@ async function apiGet(endpoint) {
       headers.Authorization = `Bearer ${token}`;
     }
 
-    const response = await fetch(`${API_BASE}${endpoint}`, {
+    const res = await fetch(`${API_BASE}${endpoint}`, {
       method: 'GET',
       headers,
     });
 
-    return await response.json();
+    return await res.json();
   } catch (error) {
-    console.error('API GET Error:', error);
+    console.error('GET error:', error);
     return { success: false, error: error.message };
   }
 }
 
-/**
- * Generic POST request with auth token
- */
 async function apiPost(endpoint, data) {
   try {
     const token = localStorage.getItem('token');
@@ -57,22 +37,19 @@ async function apiPost(endpoint, data) {
       headers.Authorization = `Bearer ${token}`;
     }
 
-    const response = await fetch(`${API_BASE}${endpoint}`, {
+    const res = await fetch(`${API_BASE}${endpoint}`, {
       method: 'POST',
       headers,
       body: JSON.stringify(data),
     });
 
-    return await response.json();
+    return await res.json();
   } catch (error) {
-    console.error('API POST Error:', error);
+    console.error('POST error:', error);
     return { success: false, error: error.message };
   }
 }
 
-/**
- * Generic PUT request with auth token
- */
 async function apiPut(endpoint, data) {
   try {
     const token = localStorage.getItem('token');
@@ -84,36 +61,60 @@ async function apiPut(endpoint, data) {
       headers.Authorization = `Bearer ${token}`;
     }
 
-    const response = await fetch(`${API_BASE}${endpoint}`, {
+    const res = await fetch(`${API_BASE}${endpoint}`, {
       method: 'PUT',
       headers,
       body: JSON.stringify(data),
     });
 
-    return await response.json();
+    return await res.json();
   } catch (error) {
-    console.error('API PUT Error:', error);
+    console.error('PUT error:', error);
     return { success: false, error: error.message };
   }
 }
 
-// =========================================
-// UI Utilities
-// =========================================
+async function apiDelete(endpoint) {
+  try {
+    const token = localStorage.getItem('token');
+    const headers = {
+      'Content-Type': 'application/json',
+    };
 
-/**
- * Show toast notification
- */
-function showToast(message, type = 'info') {
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    const res = await fetch(`${API_BASE}${endpoint}`, {
+      method: 'DELETE',
+      headers,
+    });
+
+    return await res.json();
+  } catch (error) {
+    console.error('DELETE error:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+// UI helpers
+function showToast(msg, type = 'info') {
   const toast = document.createElement('div');
   toast.className = `toast toast-${type}`;
-  toast.textContent = message;
+  toast.textContent = msg;
+  
+  const colors = {
+    success: '#28a745',
+    error: '#dc3545',
+    info: '#17a2b8'
+  };
+
   toast.style.cssText = `
     position: fixed;
     top: 20px;
     right: 20px;
     padding: 15px 20px;
-    background: ${type === 'success' ? '#28a745' : type === 'error' ? '#dc3545' : '#17a2b8'};
+    background: ${colors[type] || colors.info};
     color: white;
     border-radius: 4px;
     box-shadow: 0 2px 8px rgba(0,0,0,0.2);

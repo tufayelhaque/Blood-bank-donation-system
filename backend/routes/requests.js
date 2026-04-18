@@ -1,11 +1,3 @@
-/**
- * =========================================
- * Blood Request Routes
- * File: routes/requests.js
- * Purpose: Define blood request endpoints
- * =========================================
- */
-
 const express = require('express');
 const { body } = require('express-validator');
 const requestController = require('../controllers/requestController');
@@ -13,55 +5,43 @@ const { authMiddleware, adminMiddleware } = require('../middleware/authMiddlewar
 
 const router = express.Router();
 
-/**
- * GET /api/requests
- * Get all blood requests with optional filters
- * ?status=pending&urgency=critical
- */
+// get all requests
 router.get('/', requestController.getAllRequests);
 
-/**
- * GET /api/requests/my
- * Get user's own requests (Protected)
- */
+// get user's requests
 router.get('/my', authMiddleware, requestController.getMyRequests);
 
-/**
- * GET /api/requests/:id
- * Get single blood request
- */
+// get single request
 router.get('/:id', requestController.getRequestById);
 
-/**
- * POST /api/requests
- * Create a new blood request (Protected)
- */
+// create blood request
 router.post(
   '/',
   authMiddleware,
   [
-    body('patient_name').notEmpty().withMessage('Patient name is required'),
-    body('blood_group').notEmpty().withMessage('Blood group is required'),
-    body('units_needed').isInt({ min: 1 }).withMessage('Units needed must be at least 1'),
-    body('hospital_name').notEmpty().withMessage('Hospital name is required'),
-    body('hospital_division').notEmpty().withMessage('Hospital division is required'),
-    body('urgency').isIn(['normal', 'urgent', 'critical']).withMessage('Invalid urgency level'),
+    body('patient_name').notEmpty().withMessage('patient name required'),
+    body('blood_group').notEmpty().withMessage('blood group required'),
+    body('units_needed').isInt({ min: 1 }).withMessage('units must be at least 1'),
+    body('hospital_name').notEmpty().withMessage('hospital name required'),
+    body('hospital_division').notEmpty().withMessage('division required'),
+    body('hospital_district').notEmpty().withMessage('district required'),
+    body('contact_phone').notEmpty().withMessage('phone required'),
+    body('needed_by_date').notEmpty().withMessage('date required'),
+    body('urgency').isIn(['normal', 'urgent', 'critical']).withMessage('invalid urgency'),
   ],
   requestController.createRequest
 );
 
-/**
- * PUT /api/requests/:id/status
- * Update request status (Admin Protected)
- */
+// update request status
 router.put(
   '/:id/status',
   authMiddleware,
   adminMiddleware,
-  [
-    body('status').isIn(['pending', 'fulfilled', 'cancelled']).withMessage('Invalid status'),
-  ],
+  [body('status').isIn(['pending', 'fulfilled', 'cancelled']).withMessage('invalid status')],
   requestController.updateRequestStatus
 );
+
+// delete request
+router.delete('/:id', authMiddleware, adminMiddleware, requestController.deleteRequest);
 
 module.exports = router;

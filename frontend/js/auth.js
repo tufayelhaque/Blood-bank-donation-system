@@ -1,14 +1,3 @@
-/**
- * =========================================
- * Authentication Helper Functions
- * File: js/auth.js
- * Purpose: Authentication logic
- * =========================================
- */
-
-/**
- * Check if user is authenticated and authorized
- */
 function checkAuth(requiredRole = null) {
   const user = getCurrentUser();
   
@@ -25,35 +14,28 @@ function checkAuth(requiredRole = null) {
   return true;
 }
 
-/**
- * Require admin access
- */
 function requireAdmin() {
   return checkAuth('admin');
 }
 
-/**
- * Require donor access
- */
 function requireDonor() {
-  return checkAuth('donor');
+  const user = getCurrentUser();
+  if (!user || !user.is_donor) {
+    showToast('You must enable donor status first', 'error');
+    window.location.href = 'home.html';
+    return false;
+  }
+  return true;
 }
 
-/**
- * Enforce role-based redirects on page load
- */
 document.addEventListener('DOMContentLoaded', () => {
   const user = getCurrentUser();
   
   if (isLoggedIn() && user) {
-    // Update UI with user info
     updateUserDisplay(user);
   }
 });
 
-/**
- * Update UI with current user information
- */
 function updateUserDisplay(user) {
   const userMenuLink = document.getElementById('userMenuLink');
   if (userMenuLink) {
@@ -70,30 +52,21 @@ function updateUserDisplay(user) {
   }
 }
 
-/**
- * Get current logged-in user
- */
 function getCurrentUser() {
-  const userStr = localStorage.getItem('user');
-  if (!userStr) return null;
+  const str = localStorage.getItem('user');
+  if (!str) return null;
   try {
-    return JSON.parse(userStr);
+    return JSON.parse(str);
   } catch (e) {
-    console.error('Error parsing user data:', e);
+    console.error('user data error:', e);
     return null;
   }
 }
 
-/**
- * Check if user is logged in
- */
 function isLoggedIn() {
   return !!localStorage.getItem('token') && !!localStorage.getItem('user');
 }
 
-/**
- * Get auth token
- */
 function getToken() {
   return localStorage.getItem('token');
 }
@@ -108,6 +81,26 @@ function logout() {
   setTimeout(() => {
     window.location.href = 'index.html';
   }, 500);
+}
+
+async function toggleDonorStatus(isDonor) {
+  try {
+    const res = await apiPut('/auth/toggle-donor', { is_donor: isDonor });
+    
+    if (res.success) {
+      const user = getCurrentUser();
+      user.is_donor = isDonor;
+      localStorage.setItem('user', JSON.stringify(user));
+      return true;
+    } else {
+      showToast(res.message || 'error toggling donor status', 'error');
+      return false;
+    }
+  } catch (error) {
+    console.error('toggle donor error:', error);
+    showToast('error toggling donor status', 'error');
+    return false;
+  }
 }
 
 function logoutHandler() {

@@ -1,11 +1,3 @@
-/**
- * =========================================
- * Donor Routes
- * File: routes/donors.js
- * Purpose: Define donor endpoints
- * =========================================
- */
-
 const express = require('express');
 const { body } = require('express-validator');
 const donorController = require('../controllers/donorController');
@@ -13,41 +5,31 @@ const { authMiddleware } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
-/**
- * GET /api/donors
- * Get all available donors with optional filters
- * ?blood_group=A+&division=Dhaka&district=Dhaka
- */
+// get all donors
 router.get('/', donorController.getAllDonors);
 
-/**
- * GET /api/donors/:id
- * Get single donor by ID
- */
+// get single donor
 router.get('/:id', donorController.getDonorById);
 
-/**
- * POST /api/donors
- * Register as a donor (Protected)
- */
+// register as donor
 router.post(
   '/',
   authMiddleware,
   [
-    body('blood_group').notEmpty().withMessage('Blood group is required'),
-    body('weight').isInt({ min: 50 }).withMessage('Weight must be at least 50 kg'),
-    body('age').isInt({ min: 18 }).withMessage('Age must be at least 18'),
-    body('nid_number').notEmpty().withMessage('NID number is required'),
-    body('division').notEmpty().withMessage('Division is required'),
-    body('district').notEmpty().withMessage('District is required'),
+    body('blood_group').notEmpty().withMessage('blood group required'),
+    body('weight').isInt({ min: 50 }).withMessage('weight min 50 kg'),
+    body('age').isInt({ min: 18 }).withMessage('age min 18'),
+    body('nid_number').notEmpty().withMessage('nid required'),
+    body('division').notEmpty().withMessage('division required'),
+    body('district').notEmpty().withMessage('district required'),
   ],
   donorController.registerAsDonor
 );
 
-/**
- * PUT /api/donors/:id
- * Update donor information (Protected)
- */
+// update donor
 router.put('/:id', authMiddleware, donorController.updateDonor);
+
+// delete donor
+router.delete('/:id', authMiddleware, donorController.deleteDonor);
 
 module.exports = router;

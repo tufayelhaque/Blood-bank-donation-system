@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Red Life - Login Test</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .container {
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+      max-width: 600px;
+      width: 100%;
+      padding: 40px;
+    }
+
+    h1 {
+      color: #333;
+      margin-bottom: 30px;
+      text-align: center;
+    }
+
+    .test-section {
+      margin-bottom: 30px;
+      padding: 20px;
+      background: #f8f9fa;
+      border-radius: 5px;
+      border-left: 4px solid #667eea;
+    }
+
+    .test-section h2 {
+      color: #667eea;
+      font-size: 1.1rem;
+      margin-bottom: 15px;
+    }
+
+    .status {
+      padding: 10px 15px;
+      border-radius: 5px;
+      margin: 10px 0;
+      font-size: 0.95rem;
+    }
+
+    .status.success {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+
+    .status.error {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+
+    .status.info {
+      background: #d1ecf1;
+      color: #0c5460;
+      border: 1px solid #bee5eb;
+    }
+
+    .status.warning {
+      background: #fff3cd;
+      color: #856404;
+      border: 1px solid #ffeaa7;
+    }
+
+    button {
+      background: #667eea;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      margin: 5px 5px 5px 0;
+      transition: all 0.3s ease;
+    }
+
+    button:hover {
+      background: #764ba2;
+      transform: translateY(-2px);
+    }
+
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .code-block {
+      background: #2d2d2d;
+      color: #f8f8f2;
+      padding: 12px;
+      border-radius: 5px;
+      overflow-x: auto;
+      font-family: 'Courier New', monospace;
+      font-size: 0.85rem;
+      margin: 10px 0;
+    }
+
+    .credentials {
+      background: #e7f3ff;
+      padding: 15px;
+      border-radius: 5px;
+      border-left: 4px solid #2196F3;
+      margin: 10px 0;
+    }
+
+    .credentials p {
+      margin: 5px 0;
+      font-size: 0.95rem;
+    }
+
+    .credentials strong {
+      color: #0066cc;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px;
+      margin: 5px 0 15px 0;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      font-size: 0.95rem;
+    }
+
+    .results {
+      background: #f5f5f5;
+      padding: 15px;
+      border-radius: 5px;
+      margin-top: 10px;
+      font-family: 'Courier New', monospace;
+      font-size: 0.85rem;
+      white-space: pre-wrap;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔐 Red Life - Login Diagnostic Test</h1>
+
+    <!-- System Status -->
+    <div class="test-section">
+      <h2>1. System Status</h2>
+      <button onclick="testBackendConnection()">Test Backend Connection</button>
+      <button onclick="testDatabaseConnection()">Test Database</button>
+      <button onclick="checkLocalStorage()">Check Local Storage</button>
+      <div id="statusOutput"></div>
+    </div>
+
+    <!-- Admin Credentials -->
+    <div class="test-section">
+      <h2>2. Credentials</h2>
+      <div class="credentials">
+        <p><strong>Email:</strong> admin@redlife.com</p>
+        <p><strong>Password:</strong> admin123</p>
+      </div>
+    </div>
+
+    <!-- Manual Login Test -->
+    <div class="test-section">
+      <h2>3. Test Login Manually</h2>
+      <input type="email" id="testEmail" placeholder="Email" value="admin@redlife.com">
+      <input type="password" id="testPassword" placeholder="Password" value="admin123">
+      <button onclick="testLogin()">Test Login</button>
+      <div id="loginOutput"></div>
+    </div>
+
+    <!-- Debug Tools -->
+    <div class="test-section">
+      <h2>4. Debug Tools</h2>
+      <button onclick="showLocalStorage()">Show localStorage</button>
+      <button onclick="showConsoleErrors()">Show Console Errors</button>
+      <button onclick="clearAllData()">Clear Cache & Storage</button>
+      <button onclick="redirectToDashboard()">Go to Dashboard</button>
+      <div id="debugOutput"></div>
+    </div>
+
+    <!-- Test Results -->
+    <div class="test-section">
+      <h2>5. API Response</h2>
+      <div id="apiResponse" class="results"></div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+
+  <script>
+    function log(elementId, message, type = 'info') {
+      const element = document.getElementById(elementId);
+      const statusDiv = document.createElement('div');
+      statusDiv.className = `status ${type}`;
+      statusDiv.textContent = message;
+      element.appendChild(statusDiv);
+    }
+
+    function clear(elementId) {
+      document.getElementById(elementId).innerHTML = '';
+    }
+
+    async function testBackendConnection() {
+      clear('statusOutput');
+      log('statusOutput', 'Testing backend connection...', 'info');
+
+      try {
+        const response = await fetch('http://localhost:5000/api/health', {
+          method: 'GET',
+          headers: { 'Content-Type': 'application/json' }
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          log('statusOutput', `✓ Backend Connected: ${JSON.stringify(data)}`, 'success');
+        } else {
+          log('statusOutput', `✗ Backend Error: ${response.status}`, 'error');
+        }
+      } catch (error) {
+        log('statusOutput', `✗ Backend Connection Failed: ${error.message}`, 'error');
+        log('statusOutput', 'Make sure Node backend is running: npm run dev', 'warning');
+      }
+    }
+
+    async function testDatabaseConnection() {
+      clear('statusOutput');
+      log('statusOutput', 'Testing database connection...', 'info');
+
+      try {
+        const response = await fetch('http://localhost/phpmyadmin', {
+          method: 'GET'
+        });
+
+        if (response.ok) {
+          log('statusOutput', '✓ MySQL is accessible via phpMyAdmin', 'success');
+        } else {
+          log('statusOutput', '✗ MySQL might not be running', 'warning');
+        }
+      } catch (error) {
+        log('statusOutput', `✗ Database Error: ${error.message}`, 'error');
+        log('statusOutput', 'Check that XAMPP MySQL is running', 'warning');
+      }
+    }
+
+    function checkLocalStorage() {
+      clear('statusOutput');
+      const token = localStorage.getItem('token');
+      const user = localStorage.getItem('user');
+
+      if (token) {
+        log('statusOutput', '✓ Token found in localStorage', 'success');
+      } else {
+        log('statusOutput', '✗ No token in localStorage', 'warning');
+      }
+
+      if (user) {
+        try {
+          const userData = JSON.parse(user);
+          log('statusOutput', `✓ User stored: ${userData.email} (${userData.role})`, 'success');
+        } catch (e) {
+          log('statusOutput', '✗ Invalid user data in localStorage', 'error');
+        }
+      } else {
+        log('statusOutput', '✗ No user in localStorage', 'warning');
+      }
+    }
+
+    async function testLogin() {
+      clear('loginOutput');
+      clear('apiResponse');
+
+      const email = document.getElementById('testEmail').value;
+      const password = document.getElementById('testPassword').value;
+
+      if (!email || !password) {
+        log('loginOutput', 'Please enter email and password', 'error');
+        return;
+      }
+
+      log('loginOutput', 'Attempting login...', 'info');
+
+      try {
+        const response = await apiPost('/auth/login', { email, password });
+        const responseText = JSON.stringify(response, null, 2);
+        document.getElementById('apiResponse').textContent = responseText;
+
+        if (response.success) {
+          log('loginOutput', `✓ Login Successful!`, 'success');
+          log('loginOutput', `User: ${response.user.email} (${response.user.role})`, 'success');
+          log('loginOutput', 'Storing credentials in localStorage...', 'info');
+
+          localStorage.setItem('token', response.token);
+          localStorage.setItem('user', JSON.stringify(response.user));
+
+          log('loginOutput', '✓ Redirecting to dashboard in 3 seconds...', 'success');
+          setTimeout(() => {
+            const basePath = window.location.pathname.includes('/red-life/') 
+              ? '/red-life/frontend/' 
+              : '/';
+            window.location.href = basePath + 'dashboard.html';
+          }, 3000);
+        } else {
+          log('loginOutput', `✗ Login Failed: ${response.message}`, 'error');
+        }
+      } catch (error) {
+        log('loginOutput', `✗ Request Error: ${error.message}`, 'error');
+        log('loginOutput', 'Check that backend API is accessible on port 5000', 'warning');
+      }
+    }
+
+    function showLocalStorage() {
+      clear('debugOutput');
+      const data = { ...localStorage };
+      document.getElementById('debugOutput').innerHTML = `<div class="results">${JSON.stringify(data, null, 2)}</div>`;
+    }
+
+    function showConsoleErrors() {
+      clear('debugOutput');
+      log('debugOutput', 'Open Browser DevTools (F12) → Console to see errors', 'info');
+      log('debugOutput', 'Look for CORS errors or API failures', 'info');
+    }
+
+    function clearAllData() {
+      localStorage.clear();
+      sessionStorage.clear();
+      clear('debugOutput');
+      log('debugOutput', '✓ All cache and storage cleared!', 'success');
+      log('debugOutput', 'Refresh the page and try login again', 'info');
+    }
+
+    function redirectToDashboard() {
+      const basePath = window.location.pathname.includes('/red-life/') 
+        ? '/red-life/frontend/' 
+        : '/';
+      window.location.href = basePath + 'dashboard.html';
+    }
+
+    // Auto-run tests on page load
+    window.addEventListener('load', () => {
+      log('statusOutput', 'Page loaded. Running tests...', 'info');
+      testBackendConnection();
+    });
+  </script>
+</body>
+</html>

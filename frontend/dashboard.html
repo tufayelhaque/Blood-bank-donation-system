@@ -46,13 +46,13 @@
   <!-- Sidebar -->
   <aside class="sidebar" id="sidebar">
     <nav class="sidebar-nav">
-      <li><a href="#" onclick="openSection('dashboard')" class="nav-link active"><span class="icon">📊</span> Dashboard</a></li>
-      <li><a href="#" onclick="openSection('donors')" class="nav-link"><span class="icon">👥</span> Donors</a></li>
-      <li><a href="#" onclick="openSection('requests')" class="nav-link"><span class="icon">🩹</span> Requests</a></li>
-      <li><a href="#" onclick="openSection('stock')" class="nav-link"><span class="icon">📦</span> Blood Stock</a></li>
-      <li><a href="#" onclick="openSection('hospitals')" class="nav-link"><span class="icon">🏥</span> Hospitals</a></li>
-      <li><a href="#" onclick="openSection('notifications')" class="nav-link"><span class="icon">📢</span> Notifications</a></li>
-      <li><a href="#" onclick="logout()" class="nav-link" style="color: var(--danger);"><span class="icon">🚪</span> Logout</a></li>
+      <li><a href="javascript:void(0);" onclick="openSection('dashboard'); return false;" class="nav-link active"><span class="icon">📊</span> Dashboard</a></li>
+      <li><a href="javascript:void(0);" onclick="openSection('donors'); return false;" class="nav-link"><span class="icon">👥</span> Donors</a></li>
+      <li><a href="javascript:void(0);" onclick="openSection('requests'); return false;" class="nav-link"><span class="icon">🩹</span> Requests</a></li>
+      <li><a href="javascript:void(0);" onclick="openSection('stock'); return false;" class="nav-link"><span class="icon">📦</span> Blood Stock</a></li>
+      <li><a href="javascript:void(0);" onclick="openSection('hospitals'); return false;" class="nav-link"><span class="icon">🏥</span> Hospitals</a></li>
+      <li><a href="javascript:void(0);" onclick="openSection('notifications'); return false;" class="nav-link"><span class="icon">📢</span> Notifications</a></li>
+      <li><a href="javascript:void(0);" onclick="logout(); return false;" class="nav-link" style="color: var(--danger);"><span class="icon">🚪</span> Logout</a></li>
     </nav>
   </aside>
 
@@ -254,207 +254,252 @@
   <script src="js/auth.js"></script>
   <script src="js/dashboard.js"></script>
   <script>
-    // Initialize dashboard on page load
+    // Initialize dashboard after all scripts are loaded
     document.addEventListener('DOMContentLoaded', async () => {
-      // Check if user is logged in
-      if (!isLoggedIn()) {
-        window.location.href = 'login.html';
-        return;
+      try {
+        // Get current user
+        const user = getCurrentUser();
+        
+        // Update user info in header
+        const emailElement = document.getElementById('userEmail');
+        const initialElement = document.getElementById('userInitial');
+        if (emailElement) emailElement.textContent = user.email;
+        if (initialElement) initialElement.textContent = user.email.charAt(0).toUpperCase();
+        
+        // Load all dashboard data (this will populate all tables and counters)
+        await loadDashboardData();
+        
+        console.log('Dashboard initialized successfully');
+      } catch (error) {
+        console.error('Dashboard initialization error:', error);
+        showToast('Error initializing dashboard: ' + error.message, 'error');
       }
-
-      // Check if user is admin
-      const user = getCurrentUser();
-      if (!user || user.role !== 'admin') {
-        showToast('Unauthorized: Only admins can access this dashboard', 'error');
-        setTimeout(() => {
-          window.location.href = 'login.html';
-        }, 1500);
-        return;
-      }
-
-      // Update user display
-      const userEmail = document.getElementById('userEmail');
-      const userInitial = document.getElementById('userInitial');
-      if (userEmail) userEmail.textContent = user.email;
-      if (userInitial) userInitial.textContent = user.email.charAt(0).toUpperCase();
-
-      // Load dashboard data
-      await loadDashboardData();
     });
 
-    // Handle section switching
     function openSection(sectionId) {
-      document.querySelectorAll('.dashboard-section').forEach(s => s.classList.remove('active'));
-      const section = document.getElementById(sectionId);
-      if (section) section.classList.add('active');
-      
-      document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
-      event.target.closest('a')?.classList.add('active');
-    }
-  </script>
-          document.getElementById('pendingRequests').textContent = requestsRes.count;
-        }
-      } catch (error) {
-        console.error('Error loading dashboard:', error);
-      }
-    }
-
-    async function loadDonorsTable() {
       try {
-        const response = await apiGet('/donors');
-        if (response.success) {
-          const html = response.data.map(donor => `
-            <tr>
-              <td>${donor.name}</td>
-              <td><span class="badge" style="background: ${bloodGroupColor(donor.blood_group)}; color: white;">${donor.blood_group}</span></td>
-              <td>${donor.phone}</td>
-              <td>${donor.division}, ${donor.district}</td>
-              <td>${donor.days_since_donation || 'N/A'} days ago</td>
-              <td><span class="badge ${donor.is_available ? 'fulfilled' : 'cancelled'}">${donor.is_available ? '✓ Available' : '✗ Unavailable'}</span></td>
-              <td><button class="action-buttons" onclick="alert('View donor details')">View</button></td>
-            </tr>
-          `).join('');
-          document.getElementById('donorsTable').innerHTML = html;
+        console.log('Opening section:', sectionId);
+
+        // Hide all sections
+        document.querySelectorAll('.dashboard-section').forEach(s => s.classList.remove('active'));
+        
+        // Show selected section
+        const section = document.getElementById(sectionId);
+        if (section) {
+          section.classList.add('active');
+          console.log('Section shown:', sectionId);
+        } else {
+          console.error('Section not found:', sectionId);
         }
-      } catch (error) {
-        console.error('Error loading donors:', error);
-      }
-    }
-
-    async function loadRequestsTable() {
-      try {
-        const response = await apiGet('/requests');
-        if (response.success) {
-          const html = response.data.slice(0, 10).map(req => `
-            <tr>
-              <td>${req.patient_name}</td>
-              <td><span class="badge" style="background: ${bloodGroupColor(req.blood_group)}; color: white;">${req.blood_group}</span></td>
-              <td>${req.hospital_name}</td>
-              <td><span class="badge ${req.urgency === 'critical' ? 'critical' : req.urgency === 'urgent' ? 'urgent' : 'pending'}">${req.urgency.toUpperCase()}</span></td>
-              <td><span class="badge ${req.status === 'fulfilled' ? 'fulfilled' : req.status === 'cancelled' ? 'cancelled' : 'pending'}">${req.status.toUpperCase()}</span></td>
-              <td><button class="action-buttons" onclick="updateRequestStatus(${req.id})">Update</button></td>
-            </tr>
-          `).join('');
-          document.getElementById('requestsTable').innerHTML = html;
+        
+        // Update active nav link
+        document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+        
+        // Try to mark the clicked link as active
+        try {
+          const clickedLink = event.target.closest('a');
+          if (clickedLink) {
+            clickedLink.classList.add('active');
+            console.log('Nav link activated');
+          }
+        } catch(e) {
+          console.log('Could not find event target, finding nav link by section name');
+          // Fallback: find the nav link that corresponds to this section
+          const navLinks = document.querySelectorAll('.nav-link');
+          navLinks.forEach(link => {
+            const linkText = link.textContent.toLowerCase();
+            if (linkText.includes(sectionId) || link.getAttribute('onclick').includes(sectionId)) {
+              link.classList.add('active');
+            }
+          });
         }
-      } catch (error) {
-        console.error('Error loading requests:', error);
-      }
-    }
-
-    async function loadStockData() {
-      try {
-        const response = await apiGet('/stock');
-        if (response.success) {
-          const cardsHtml = response.data.map(stock => `
-            <div style="background: var(--white); padding: 15px; border-radius: 8px; border-left: 4px solid ${bloodGroupColor(stock.blood_group)}; text-align: center;">
-              <div style="font-size: 1.5rem; font-weight: 700; color: var(--primary-color);">${stock.blood_group}</div>
-              <div style="font-size: 2rem; font-weight: 700; color: ${stock.stock_status === 'HIGH' ? '#28a745' : stock.stock_status === 'MEDIUM' ? '#ffc107' : '#dc3545'};">${stock.units_available}</div>
-              <small style="color: #999;">units</small>
-            </div>
-          `).join('');
-          document.getElementById('stockCards').innerHTML = cardsHtml;
-
-          const tableHtml = response.data.map(stock => `
-            <tr>
-              <td>${stock.blood_group}</td>
-              <td>${stock.units_available}</td>
-              <td><span class="badge ${stock.stock_status === 'HIGH' ? 'fulfilled' : stock.stock_status === 'MEDIUM' ? 'urgent' : 'cancelled'}">${stock.stock_status}</span></td>
-              <td>${formatDate(stock.updated_at)}</td>
-            </tr>
-          `).join('');
-          document.getElementById('stockTable').innerHTML = tableHtml;
+        
+        // Call appropriate load function based on section
+        switch(sectionId) {
+          case 'dashboard':
+            console.log('Refreshing dashboard data');
+            initCharts();
+            break;
+          case 'donors':
+            console.log('Loading donors table');
+            loadDonorsList();
+            break;
+          case 'requests':
+            console.log('Loading requests table');
+            loadRequestsTable();
+            break;
+          case 'stock':
+            console.log('Loading stock data');
+            loadStockData();
+            break;
+          case 'hospitals':
+            console.log('Loading hospitals table');
+            loadHospitalsTable();
+            break;
+          case 'notifications':
+            console.log('Loading notifications');
+            loadNotifications();
+            break;
         }
+        return false;
       } catch (error) {
-        console.error('Error loading stock:', error);
+        console.error('Error opening section:', error);
+        return false;
       }
-    }
-
-    async function loadHospitalsTable() {
-      try {
-        const response = await apiGet('/hospitals');
-        if (response.success) {
-          const html = response.data.map(hospital => `
-            <tr>
-              <td>${hospital.name}</td>
-              <td>${hospital.division}, ${hospital.district}</td>
-              <td>${hospital.phone}</td>
-              <td><span class="badge ${hospital.is_verified ? 'fulfilled' : 'cancelled'}">${hospital.is_verified ? '✓ Verified' : '✗ Pending'}</span></td>
-              <td><button class="action-buttons" onclick="alert('View hospital')">View</button></td>
-            </tr>
-          `).join('');
-          document.getElementById('hospitalsTable').innerHTML = html;
-        }
-      } catch (error) {
-        console.error('Error loading hospitals:', error);
-      }
-    }
-
-    async function loadNotifications() {
-      // Placeholder - normally load from API
-      document.getElementById('notificationsList').innerHTML = '<p style="text-align: center; color: #999;">No new notifications</p>';
-    }
-
-    function initCharts() {
-      // Blood Group Distribution
-      const bgCtx = document.getElementById('bloodGroupChart')?.getContext('2d');
-      if (bgCtx) {
-        bloodGroupChart = new Chart(bgCtx, {
-          type: 'doughnut',
-          data: {
-            labels: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'],
-            datasets: [{
-              data: [45, 12, 68, 8, 15, 5, 120, 35],
-              backgroundColor: ['#FF6B6B', '#FF8C8C', '#8B0000', '#A52A2A', '#DC143C', '#B22222', '#FF0000', '#CC0000']
-            }]
-          },
-          options: { responsive: true, maintainAspectRatio: false }
-        });
-      }
-
-      // Monthly Donations
-      const donCtx = document.getElementById('donationChart')?.getContext('2d');
-      if (donCtx) {
-        donationChart = new Chart(donCtx, {
-          type: 'bar',
-          data: {
-            labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
-            datasets: [{
-              label: 'Donations',
-              data: [45, 52, 48, 61, 55, 67],
-              backgroundColor: '#8B0000'
-            }]
-          },
-          options: { responsive: true, maintainAspectRatio: false }
-        });
-      }
-
-      // Requests Trend
-      const reqCtx = document.getElementById('requestsChart')?.getContext('2d');
-      if (reqCtx) {
-        requestsChart = new Chart(reqCtx, {
-          type: 'line',
-          data: {
-            labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
-            datasets: [{
-              label: 'Requests',
-              data: [12, 19, 15, 22],
-              borderColor: '#CC0000',
-              backgroundColor: 'rgba(204, 0, 0, 0.1)',
-              tension: 0.4
-            }]
-          },
-          options: { responsive: true, maintainAspectRatio: false }
-        });
-      }
-    }
-
-    function updateRequestStatus(requestId) {
-      alert(`Update status for request ${requestId}`);
     }
 
     function showAddHospitalModal() {
-      alert('Add hospital modal - implement modal functionality');
+      const divisionDistrictMap = {
+        'Dhaka': ['Dhaka', 'Gazipur', 'Narayanganj', 'Tangail', 'Shariatpur', 'Rajbari'],
+        'Chittagong': ['Chattogram', 'Cox\'s Bazar', 'Feni', 'Khagrachari', 'Rangamati', 'Bandarban'],
+        'Rajshahi': ['Rajshahi', 'Bogra', 'Natore', 'Naogaon', 'Nawabganj', 'Pabna'],
+        'Khulna': ['Khulna', 'Jessore', 'Satkhira', 'Bagerhat', 'Magura', 'Narail'],
+        'Barisal': ['Barisal', 'Patuakhali', 'Pirojpur', 'Jhalokati', 'Bhola'],
+        'Sylhet': ['Sylhet', 'Moulvibazar', 'Habiganj', 'Sunamganj'],
+        'Rangpur': ['Rangpur', 'Dinajpur', 'Kurigram', 'Nilphamari', 'Panchagarh', 'Thakurgaon'],
+        'Mymensingh': ['Mymensingh', 'Jashore', 'Sherpur', 'Netrokona']
+      };
+
+      const content = `
+        <form id="addHospitalForm">
+          <div class="form-group" style="margin-bottom: 15px;">
+            <label>Hospital Name *</label>
+            <input type="text" id="newHospName" placeholder="Enter hospital name" required style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+          </div>
+          <div class="form-group" style="margin-bottom: 15px;">
+            <label>Address *</label>
+            <input type="text" id="newHospAddress" placeholder="Enter address" required style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+          </div>
+          <div class="form-group" style="margin-bottom: 15px;">
+            <label>Division *</label>
+            <select id="newHospDivision" required style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+              <option value="">Select Division</option>
+              <option value="Dhaka">Dhaka</option>
+              <option value="Chittagong">Chittagong</option>
+              <option value="Rajshahi">Rajshahi</option>
+              <option value="Khulna">Khulna</option>
+              <option value="Barisal">Barisal</option>
+              <option value="Sylhet">Sylhet</option>
+              <option value="Rangpur">Rangpur</option>
+              <option value="Mymensingh">Mymensingh</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom: 15px;">
+            <label>District *</label>
+            <select id="newHospDistrict" required style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+              <option value="">Select District</option>
+              <option value="Dhaka">Dhaka</option>
+              <option value="Gazipur">Gazipur</option>
+              <option value="Narayanganj">Narayanganj</option>
+              <option value="Tangail">Tangail</option>
+              <option value="Chattogram">Chattogram</option>
+              <option value="Cox's Bazar">Cox's Bazar</option>
+              <option value="Feni">Feni</option>
+              <option value="Khulna">Khulna</option>
+              <option value="Jessore">Jessore</option>
+              <option value="Rajshahi">Rajshahi</option>
+              <option value="Bogra">Bogra</option>
+              <option value="Sylhet">Sylhet</option>
+              <option value="Moulvibazar">Moulvibazar</option>
+              <option value="Rangpur">Rangpur</option>
+              <option value="Dinajpur">Dinajpur</option>
+              <option value="Mymensingh">Mymensingh</option>
+              <option value="Barisal">Barisal</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom: 15px;">
+            <label>Thana</label>
+            <input type="text" id="newHospThana" placeholder="Enter thana (optional)" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+          </div>
+          <div class="form-group" style="margin-bottom: 15px;">
+            <label>Phone *</label>
+            <input type="text" id="newHospPhone" placeholder="Enter phone number" required style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+          </div>
+          <div class="form-group" style="margin-bottom: 15px;">
+            <label>Email</label>
+            <input type="email" id="newHospEmail" placeholder="Enter email (optional)" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+          </div>
+        </form>
+      `;
+
+      showModal('Add New Hospital', content, [
+        { 
+          text: 'Create',
+          primary: true,
+          onClick: function() {
+            createHospital();
+            this.parentElement.parentElement.parentElement.remove();
+          }
+        },
+        { 
+          text: 'Cancel',
+          onClick: function() { this.parentElement.parentElement.parentElement.remove(); }
+        }
+      ]);
+
+      // Set up dynamic district population after modal is shown
+      setTimeout(() => {
+        const divisionSelect = document.getElementById('newHospDivision');
+        const districtSelect = document.getElementById('newHospDistrict');
+        
+        if (divisionSelect && districtSelect) {
+          divisionSelect.addEventListener('change', (e) => {
+            const selectedDivision = e.target.value;
+            districtSelect.innerHTML = '<option value="">Select District</option>';
+            
+            if (selectedDivision && divisionDistrictMap[selectedDivision]) {
+              divisionDistrictMap[selectedDivision].forEach(district => {
+                const option = document.createElement('option');
+                option.value = district;
+                option.textContent = district;
+                districtSelect.appendChild(option);
+              });
+            }
+          });
+        }
+      }, 100);
+    }
+
+    async function createHospital() {
+      const name = document.getElementById('newHospName')?.value;
+      const address = document.getElementById('newHospAddress')?.value;
+      const division = document.getElementById('newHospDivision')?.value;
+      const district = document.getElementById('newHospDistrict')?.value;
+      const thana = document.getElementById('newHospThana')?.value;
+      const phone = document.getElementById('newHospPhone')?.value;
+      const email = document.getElementById('newHospEmail')?.value;
+
+      if (!name || !address || !division || !district || !phone) {
+        showToast('Please fill in all required fields', 'error');
+        return;
+      }
+
+      try {
+        const response = await apiPost('/hospitals', {
+          name,
+          address,
+          division,
+          district,
+          thana,
+          phone,
+          email
+        });
+
+        if (checkAuthError(response)) {
+          showToast('Your session has expired. Please login again.', 'error');
+          return;
+        }
+
+        if (response.success) {
+          showToast('Hospital created successfully', 'success');
+          await loadDashboardData();
+        } else {
+          showToast(response.message || 'Error creating hospital', 'error');
+        }
+      } catch (error) {
+        console.error('Error creating hospital:', error);
+        showToast('Error creating hospital', 'error');
+      }
     }
 
     function markAllRead() {

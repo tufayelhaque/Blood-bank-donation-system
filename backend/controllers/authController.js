@@ -1,98 +1,64 @@
-/**
- * =========================================
- * Authentication Controller
- * File: controllers/authController.js
- * Purpose: Handle user registration and login
- * =========================================
- */
-
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { pool } = require('../config/db');
 const { body, validationResult } = require('express-validator');
 
-/**
- * Register a new user (admin, donor, or requester)
- * POST /api/auth/register
- */
 const register = async (req, res) => {
   try {
-    // Validate request body
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return res.status(400).json({ success: false, errors: errors.array() });
     }
 
-    const { name, email, phone, password, role, division, district, blood_group, nid_number, weight, age } = req.body;
-
-    const connection = await pool.getConnection();
+    const { name, email, phone, password, division, district, blood_group, nid_number } = req.body;
+    const conn = await pool.getConnection();
 
     try {
-      // Check if user already exists
-      const [existingUser] = await connection.query(
-        'SELECT id FROM users WHERE email = ?',
-        [email]
-      );
-
-      if (existingUser.length > 0) {
+      // check if email already exists
+      const [existing] = await conn.query('SELECT id FROM users WHERE email = ?', [email]);
+      if (existing.length > 0) {
         return res.status(400).json({
           success: false,
-          message: 'Email already registered.',
+          message: 'Email already registered',
         });
       }
 
-      // Hash password
+      // hash password and create user
       const salt = await bcrypt.genSalt(10);
-      const password_hash = await bcrypt.hash(password, salt);
+      const hash = await bcrypt.hash(password, salt);
 
-      // Insert user
-      const [userResult] = await connection.query(
-        `INSERT INTO users (name, email, password_hash, phone, role, division, district, blood_group) 
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [name, email, password_hash, phone, role, division, district, blood_group]
+      const [result] = await conn.query(
+        `INSERT INTO users (name, email, password_hash, phone, role, division, district, blood_group, is_donor) 
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [name, email, hash, phone, 'user', division, district, blood_group, false]
       );
 
-      const userId = userResult.insertId;
+      const userId = result.insertId;
 
-      // If donor, insert donor details
-      if (role === 'donor') {
-        await connection.query(
-          `INSERT INTO donors (user_id, blood_group, weight, age, nid_number, division, district) 
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          [userId, blood_group, weight, age, nid_number, division, district]
-        );
-      }
-
-      // Create JWT token
       const token = jwt.sign(
-        { id: userId, email, role },
+        { id: userId, email },
         process.env.JWT_SECRET,
         { expiresIn: process.env.JWT_EXPIRE || '7d' }
       );
 
       res.status(201).json({
         success: true,
-        message: 'User registered successfully',
+        message: 'registered successfully',
         token,
-        user: { id: userId, name, email, role },
+        user: { id: userId, name, email, is_donor: false },
       });
     } finally {
-      connection.release();
+      conn.release();
     }
   } catch (error) {
-    console.error('Register Error:', error);
+    console.error('register failed:', error);
     res.status(500).json({
       success: false,
-      message: 'Registration failed',
-      error: error.message,
+      message: 'registration failed',
     });
   }
 };
 
-/**
- * Login user and return JWT token
- * POST /api/auth/login
- */
 const login = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -100,80 +66,73 @@ const login = async (req, res) => {
     if (!email || !password) {
       return res.status(400).json({
         success: false,
-        message: 'Email and password are required.',
+        message: 'email and password required',
       });
     }
 
-    const connection = await pool.getConnection();
+    const conn = await pool.getConnection();
 
     try {
-      // Find user by email
-      const [users] = await connection.query(
-        'SELECT id, name, email, password_hash, role FROM users WHERE email = ? AND is_active = TRUE',
+      const [users] = await conn.query(
+        'SELECT id, name, email, password_hash, role, is_donor FROM users WHERE email = ? AND is_active = TRUE',
         [email]
       );
 
       if (users.length === 0) {
         return res.status(401).json({
           success: false,
-          message: 'Invalid email or password.',
+          message: 'invalid email or password',
         });
       }
 
       const user = users[0];
-
-      // Compare passwords
-      const isPasswordValid = await bcrypt.compare(password, user.password_hash);
-      if (!isPasswordValid) {
+      const valid = await bcrypt.compare(password, user.password_hash);
+      
+      if (!valid) {
         return res.status(401).json({
           success: false,
-          message: 'Invalid email or password.',
+          message: 'invalid email or password',
         });
       }
 
-      // Create JWT token
       const token = jwt.sign(
-        { id: user.id, email: user.email, role: user.role },
+        { id: user.id, email: user.email },
         process.env.JWT_SECRET,
         { expiresIn: process.env.JWT_EXPIRE || '7d' }
       );
 
       res.json({
         success: true,
-        message: 'Login successful',
+        message: 'logged in',
         token,
         user: {
           id: user.id,
           name: user.name,
           email: user.email,
           role: user.role,
+          is_donor: user.is_donor,
         },
       });
     } finally {
-      connection.release();
+      conn.release();
     }
   } catch (error) {
-    console.error('Login Error:', error);
+    console.error('login error:', error);
     res.status(500).json({
       success: false,
-      message: 'Login failed',
-      error: error.message,
+      message: 'login failed',
     });
   }
 };
 
-/**
- * Get current logged-in user profile
- * GET /api/auth/profile (Protected)
- */
 const getProfile = async (req, res) => {
   try {
     const userId = req.user.id;
-    const connection = await pool.getConnection();
+    const conn = await pool.getConnection();
 
     try {
-      const [users] = await connection.query(
-        'SELECT id, name, email, phone, role, division, district, blood_group FROM users WHERE id = ?',
+      const [users] = await conn.query(
+        'SELECT id, name, email, phone, division, district, blood_group, is_donor FROM users WHERE id = ?',
         [userId]
       );
 
@@ -189,7 +148,7 @@ const getProfile = async (req, res) => {
         user: users[0],
       });
     } finally {
-      connection.release();
+      conn.release();
     }
   } catch (error) {
     console.error('Get Profile Error:', error);
@@ -201,8 +160,132 @@ const getProfile = async (req, res) => {
   }
 };
 
+const updateProfile = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, errors: errors.array() });
+    }
+
+    const userId = req.user.id;
+    const { name, phone, division, district, blood_group } = req.body;
+
+    const conn = await pool.getConnection();
+
+    try {
+      const updates = [];
+      const params = [];
+
+      if (name) {
+        updates.push('name = ?');
+        params.push(name);
+      }
+
+      if (phone) {
+        updates.push('phone = ?');
+        params.push(phone);
+      }
+
+      if (division) {
+        updates.push('division = ?');
+        params.push(division);
+      }
+
+      if (district) {
+        updates.push('district = ?');
+        params.push(district);
+      }
+
+      if (blood_group) {
+        updates.push('blood_group = ?');
+        params.push(blood_group);
+      }
+
+      if (updates.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'No fields to update.',
+        });
+      }
+
+      params.push(userId);
+      const query = `UPDATE users SET ${updates.join(', ')} WHERE id = ?`;
+
+      const [result] = await conn.query(query, params);
+
+      if (result.affectedRows === 0) {
+        return res.status(404).json({
+          success: false,
+          message: 'User not found.',
+        });
+      }
+
+      res.json({
+        success: true,
+        message: 'Profile updated successfully',
+      });
+    } finally {
+      conn.release();
+    }
+  } catch (error) {
+    console.error('Update Profile Error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to update profile',
+      error: error.message,
+    });
+  }
+};
+
+const toggleDonor = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { is_donor } = req.body;
+
+    if (typeof is_donor !== 'boolean') {
+      return res.status(400).json({
+        success: false,
+        message: 'is_donor must be a boolean',
+      });
+    }
+
+    const conn = await pool.getConnection();
+
+    try {
+      const [result] = await conn.query(
+        'UPDATE users SET is_donor = ? WHERE id = ?',
+        [is_donor, userId]
+      );
+
+      if (result.affectedRows === 0) {
+        return res.status(404).json({
+          success: false,
+          message: 'User not found.',
+        });
+      }
+
+      res.json({
+        success: true,
+        message: 'Donor status updated',
+        is_donor,
+      });
+    } finally {
+      conn.release();
+    }
+  } catch (error) {
+    console.error('Toggle Donor Error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to update donor status',
+      error: error.message,
+    });
+  }
+};
+
 module.exports = {
   register,
   login,
   getProfile,
+  updateProfile,
+  toggleDonor,
 };
